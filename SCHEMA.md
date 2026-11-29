@@ -313,7 +313,7 @@ On Actions, **Open a prior assessment** reads an assessment file and stores it o
 
 ## Owner pack
 
-**Download owner pack** writes this. It is the file the other people tools open: Performance Evaluation, Role Clarity, Right Hire, the Offer Letter generator, Pay Decision, and Onboarding & Handbook.
+**Download owner pack** writes this. It is the file the other people tools open: Performance Evaluation, Role Clarity, Right Hire, Offer & Onboarding, Pay Decision, and Handbook & Policies.
 
 The pack is safe to hand to a client owner. It keeps the roster, the activity map, and the seats. It leaves out:
 
@@ -362,7 +362,7 @@ Those fields stay in the assessment file. Opening an owner pack in this page doe
 
 `company.id` is the assessment id. A seat with an empty `personId` is an open seat. Activities use the same shape as the assessment. Harbor & Pine Remodeling is fictional.
 
-The other tools also save a company file (`app` `structure-company`, version 1) with the same `company`, `roster`, `activities`, and `seats` header, plus a `tools` object for what that tool was working on. Pay entered in Pay Decision is stored only when that tool saves the file. The other tools leave `tools.pay` out. The performance review file (`structure-performance-evaluation`) is unchanged. This page still imports it on Assess, and still ignores pay in that file.
+The other tools also save a company file (`app` `structure-company`, version 1) with the same `company`, `roster`, `activities`, and `seats` header, plus a `tools` object for what that tool was working on. `company` can also hold the client letterhead: `legalName`, `address`, `phone`, `email`, `website`, and `logo` (a downscaled image data URL). That letterhead is what printed documents for candidates and employees use. Pay entered in Pay Decision is stored only when that tool saves the file. The other tools leave `tools.pay` out. The performance review file (`structure-performance-evaluation`) is unchanged. This page still imports it on Assess, and still ignores pay in that file.
 
 ## What a skill should write
 
