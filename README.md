@@ -18,6 +18,8 @@ Nothing you type is uploaded. Each tool keeps its work in the browser you are us
 
 The team assessment does not connect to Notion, Google, or the Hub. Outside data comes in only when you open a JSON file. A separate skill can build that file. The shape is in [`SCHEMA.md`](SCHEMA.md). Do not put a real client’s data in this repo. Harbor & Pine Remodeling is fictional.
 
+**Download owner pack** writes a file the other people tools can open. It has the roster, the activities, and the seats. It leaves out pay, private notes, and the keep, coach, reassign, or replace call.
+
 ## The index
 
 `index.html` lists the tools. It uses the same client-side access code as the owner tools index (`pivotyestools`). That code only hides the list in this browser for the rest of the session. It is not an account. Opening a tool file directly does not ask for the code, which is the same as the owner tools index.
