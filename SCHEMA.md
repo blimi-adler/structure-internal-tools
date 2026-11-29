@@ -311,6 +311,59 @@ If a reassessment date is set, the first data row is “Reassess the team” wit
 
 On Actions, **Open a prior assessment** reads an assessment file and stores it on `prior`. The current assessment is not replaced. The comparison matches people and activities by name. It reports gaps that closed, gaps that remain, new gaps, overloads that resolved, recommendation changes, and load shifts of 10 points or more.
 
+## Owner pack
+
+**Download owner pack** writes this. It is the file the other people tools open: Performance Evaluation, Role Clarity, Right Hire, the Offer Letter generator, Pay Decision, and Onboarding & Handbook.
+
+The pack is safe to hand to a client owner. It keeps the roster, the activity map, and the seats. It leaves out:
+
+- `pay`
+- `notes` (private consultant notes)
+- `recommendation` and `reasoning` (keep, coach, reassign, or replace, and the writeup of that call)
+- `ratings`, `strengths`, `issues`, `fit`, `roleClarity`, `roleAdjustments`, `actionPlan`, and `performanceImport`
+
+Those fields stay in the assessment file. Opening an owner pack in this page does not replace the assessment.
+
+```json
+{
+  "app": "structure-owner-pack",
+  "version": 1,
+  "exportedAt": "2026-11-27T18:00:00.000Z",
+  "company": { "id": "a_harbor", "name": "Harbor & Pine Remodeling" },
+  "roster": [
+    {
+      "id": "p_casey",
+      "name": "Casey Nguyen",
+      "role": "Scheduler and dispatcher",
+      "department": "Operations",
+      "manager": "Priya Shah",
+      "startDate": "2023-02-14"
+    }
+  ],
+  "activities": [
+    {
+      "id": "act_sched",
+      "name": "Scheduling",
+      "department": "Operations/Field",
+      "assignments": [{ "personId": "p_casey", "role": "owner", "pct": 40 }]
+    }
+  ],
+  "seats": [
+    {
+      "id": "seat_coo",
+      "title": "COO",
+      "open": true,
+      "personId": "",
+      "activities": [{ "name": "Scheduling", "pct": 25 }]
+    }
+  ]
+}
+```
+
+`company.id` is the assessment id. A seat with an empty `personId` is an open seat. Activities use the same shape as the assessment. Harbor & Pine Remodeling is fictional.
+
+The other tools also save a company file (`app` `structure-company`, version 1) with the same `company`, `roster`, `activities`, and `seats` header, plus a `tools` object for what that tool was working on. Pay entered in Pay Decision is stored only when that tool saves the file. The other tools leave `tools.pay` out. The performance review file (`structure-performance-evaluation`) is unchanged. This page still imports it on Assess, and still ignores pay in that file.
+
 ## What a skill should write
 
 A full import is an assessment file with `people`, `activities` (including `department`), and optional `selfInputs`. Leave `future.seats` empty if the consultant will draw the next org in the page. Leave `actions` empty if they will press **Build from this assessment**.

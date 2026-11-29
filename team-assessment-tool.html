@@ -1057,9 +1057,10 @@
       ),
       h('div', { class: 'card' },
         h('h3', { text: 'A copy of this assessment' }),
-        h('p', { class: 'hint', text: 'Download a file to move this client to another computer, or to keep a copy outside the browser. Open that file later and it will come back here.' }),
+        h('p', { class: 'hint', text: 'Download this assessment to move the full file to another computer. Download the owner pack for the other people tools. The pack has the roster, the activities, and the seats. It leaves out pay, private notes, and the keep, coach, reassign, or replace call.' }),
         h('div', { class: 'btn-row' },
           h('button', { type: 'button', class: 'btn-secondary', onclick: exportAssessment }, 'Download this assessment'),
+          h('button', { type: 'button', class: 'btn-secondary', onclick: exportOwnerPack }, 'Download owner pack'),
           h('button', { type: 'button', class: 'btn-secondary', onclick: function () { document.getElementById('openFile').click(); } }, 'Open a file'),
           h('button', { type: 'button', class: 'btn-secondary', onclick: function () { deleteAssessment(a.id); } }, 'Remove from this browser')
         ),
@@ -1720,6 +1721,7 @@
       ),
       h('div', { class: 'btn-row' },
         h('button', { type: 'button', class: 'btn-secondary', onclick: exportAssessment }, 'Download this assessment'),
+        h('button', { type: 'button', class: 'btn-secondary', onclick: exportOwnerPack }, 'Download owner pack'),
         h('button', { type: 'button', class: 'btn-secondary', onclick: function () { document.getElementById('openFile').click(); } }, 'Open a file')
       ),
       h('p', { class: 'msg', id: 'fileMsg' })
@@ -1889,6 +1891,51 @@
     setFileMsg('Downloaded. Keep that file if you want this assessment on another computer.');
     persistNow();
   }
+  function exportOwnerPack() {
+    var a = active();
+    if (!a) return;
+    var snap = futureSnapshot(a);
+    var payload = {
+      app: 'structure-owner-pack',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      company: { id: a.id || '', name: String(a.companyName || '').trim() },
+      roster: (a.people || []).map(function (p) {
+        return {
+          id: p.id,
+          name: String(p.name || '').trim(),
+          role: String(p.role || '').trim(),
+          department: String(p.department || '').trim(),
+          manager: String(p.manager || '').trim(),
+          startDate: String(p.startDate || '').trim()
+        };
+      }),
+      activities: (a.activities || []).map(function (act) {
+        return {
+          id: act.id,
+          name: act.name || '',
+          department: act.department || '',
+          assignments: (act.assignments || []).map(function (row) {
+            return { personId: row.personId, role: row.role === 'helper' ? 'helper' : 'owner', pct: row.pct || 0 };
+          })
+        };
+      }),
+      seats: snap.seats.map(function (row) {
+        return {
+          id: row.seat.id,
+          title: row.title,
+          open: !!row.open,
+          personId: row.person ? row.person.id : '',
+          activities: row.items.map(function (item) { return { name: item.name, pct: item.pct }; })
+        };
+      })
+    };
+    downloadBlob(JSON.stringify(payload, null, 2), slug(a.companyName) + '-owner-pack.json', 'application/json');
+    setFileMsg('Downloaded the owner pack. It has the roster, the activities, and the seats. Pay, private notes, and the keep, coach, reassign, or replace call are not in it.');
+    var futureMsg = document.getElementById('futureMsg');
+    if (futureMsg) futureMsg.textContent = 'Downloaded the owner pack.';
+    persistNow();
+  }
   function onOpenFile(input) {
     var file = input.files && input.files[0];
     input.value = '';
@@ -1901,6 +1948,10 @@
   function importAssessmentText(text) {
     try {
       var data = JSON.parse(text);
+      if (data && data.app === 'structure-owner-pack') {
+        setFileMsg('That is an owner pack for the other people tools. This page keeps the full assessment, including the fields the pack leaves out.');
+        return;
+      }
       if (data && data.app === 'structure-performance-evaluation') {
         if (!active()) {
           setFileMsg('That is a performance review. Open an assessment first, then import the ratings from Assess.');
@@ -3154,6 +3205,7 @@
     var openCount = futureSnapshot(a).seats.filter(function (row) { return row.open; }).length;
     root.appendChild(h('div', { class: 'btn-row' },
       h('button', { type: 'button', class: 'btn-secondary', onclick: exportOpenSeats }, 'Download open seats'),
+      h('button', { type: 'button', class: 'btn-secondary', onclick: exportOwnerPack }, 'Download owner pack'),
       h('button', { type: 'button', class: 'btn-secondary', onclick: function () { printIntent.kind = 'roles'; doPrint(companyName(a) + ' open seats'); } }, 'Print the role list'),
       h('span', { class: 'hint', text: openCount ? openCount + (openCount === 1 ? ' open seat' : ' open seats') : 'No open seats' })
     ));
