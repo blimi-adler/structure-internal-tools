@@ -401,7 +401,7 @@
     ['Start with a client', 'Name the company, or load the sample to see a full fictional assessment. What you type stays in this browser.'],
     ['Pick a trade', 'Choose a starter list for roofing, HVAC, remodeling, plumbing and electrical, or a general service business. You can add that list to a map you already started.'],
     ['Ask people what they do', 'Each person gets a short page. They list the work and a rough percent of the week, then download a small file. Import it here to see what the map missed and where the percents disagree.'],
-    ['Design the next org', 'Drag work onto the seats you want. Add a seat you do not have yet, such as a COO or a traveling PM. Open seats export as a role list you can use for a job description.'],
+    ['Design the next org', 'Drag work onto the seats you want. Add a seat you do not have yet, such as an Operations Manager or a Project Manager. Open seats export as a role list you can use for a job description.'],
     ['Leave with a plan', 'Turn gaps, overlaps, overloads, and recommendations into an action list with an owner, a date, and a 30, 60, or 90 day check. The client report leaves out pay, private notes, and the keep or replace call.']
   ];
   var STARTER = [
@@ -1045,7 +1045,7 @@
       h('p', { class: 'lede', text: 'One assessment per client. You can keep several on this browser and come back to any of them.' }),
       h('div', { class: 'card' },
         h('div', { class: 'fields' },
-          field('Client company', textInput(a.companyName, 'Harbor & Pine Remodeling', function (e) { a.companyName = e.target.value; touch(a); updateChrome(); scheduleSave(); })),
+          field('Client company', textInput(a.companyName, 'Company name', function (e) { a.companyName = e.target.value; touch(a); updateChrome(); scheduleSave(); })),
           h('div', { class: 'fields two' },
             field('Assessment date', h('input', { type: 'date', value: /^\d{4}-\d{2}-\d{2}$/.test(a.assessmentDate) ? a.assessmentDate : '', oninput: function (e) { a.assessmentDate = e.target.value; touch(a); scheduleSave(); } })),
             field('Consultant', textInput(a.consultantName, 'Your name', function (e) { a.consultantName = e.target.value; touch(a); scheduleSave(); }))
@@ -2328,7 +2328,7 @@
       sampleKey: 'harbor-pine',
       companyName: 'Harbor & Pine Remodeling',
       assessmentDate: '2026-11-18',
-      consultantName: 'Blimi Adler',
+      consultantName: 'Sample consultant',
       view: 'map',
       activePersonId: 'p_casey',
       tradeTemplate: 'remodel',
@@ -2472,7 +2472,7 @@
       h('div', { class: 'fields' },
         field('Company', textInput(draft.companyName, 'Company name', function (e) { draft.companyName = e.target.value; })),
         h('div', { class: 'fields two' },
-          field('Your name', textInput(draft.personName, 'Casey Nguyen', function (e) { draft.personName = e.target.value; })),
+          field('Your name', textInput(draft.personName, 'Full name', function (e) { draft.personName = e.target.value; })),
           field('Your role', textInput(draft.role, 'Optional', function (e) { draft.role = e.target.value; }))
         )
       )
@@ -3099,7 +3099,7 @@
       ));
     });
     var after = h('div', { class: 'org-col' }, h('h3', { text: 'Next' }));
-    if (!snap.seats.length) after.appendChild(h('p', { class: 'hint', text: 'No future seats yet. Start from today’s map, or add a seat such as COO or Traveling PM.' }));
+    if (!snap.seats.length) after.appendChild(h('p', { class: 'hint', text: 'No future seats yet. Start from today’s map, or add a seat such as Operations Manager or Office Manager.' }));
     snap.seats.forEach(function (row) {
       var who = row.open ? 'Open seat' : personName(row.person);
       after.appendChild(h('div', { class: 'finding' },
@@ -3128,10 +3128,13 @@
     }
     root.appendChild(h('div', { class: 'btn-row' },
       h('button', { type: 'button', class: 'btn-primary', onclick: startFutureFromToday }, 'Start from today’s map'),
-      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { addSeat('COO', ''); } }, 'Add a COO seat'),
-      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { addSeat('Traveling PM', ''); } }, 'Add a Traveling PM')
+      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { addSeat('Operations Manager', ''); } }, 'Add Operations Manager'),
+      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { addSeat('Project Manager', ''); } }, 'Add Project Manager'),
+      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { addSeat('Office Manager', ''); } }, 'Add Office Manager'),
+      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { addSeat('Sales', ''); } }, 'Add Sales'),
+      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { addSeat('Field Lead', ''); } }, 'Add Field Lead')
     ));
-    var titleInput = textInput('', 'New seat, such as Production manager', function (e) { titleInput._value = e.target.value; });
+    var titleInput = textInput('', 'New seat, such as Operations Manager', function (e) { titleInput._value = e.target.value; });
     var personSel = h('select', { 'aria-label': 'Who fills the seat' }, h('option', { value: '', text: 'Open seat' }));
     a.people.forEach(function (p) {
       var taken = (a.future.seats || []).some(function (seat) { return seat.personId === p.id; });
