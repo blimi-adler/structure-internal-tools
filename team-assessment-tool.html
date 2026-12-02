@@ -183,8 +183,14 @@
   .compare, .action-table { width: 100%; border-collapse: collapse; font-size: 14px; }
   .compare th, .compare td, .action-table th, .action-table td { text-align: left; padding: 8px 8px 8px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
   .gap-big { color: var(--red); font-weight: 600; }
-  .board { display: grid; grid-template-columns: minmax(220px, 0.75fr) minmax(0, 1.5fr); gap: 12px; align-items: start; }
-  .seat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .board { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+  .confirm-layer { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(41,45,48,.35); }
+  .confirm-layer[hidden] { display: none !important; }
+  .confirm-card { width: min(480px, 100%); background: var(--bg2); border: 1px solid var(--card-border); border-radius: 18px; box-shadow: var(--shadow); padding: 20px; }
+  .confirm-card h2 { font-size: 22px; margin-bottom: 8px; }
+  .confirm-card p { margin-bottom: 14px; }
+  .seat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+  .board .card, .board .dropzone { min-width: 0; max-width: 100%; }
   .dropzone { min-height: 88px; border-radius: 14px; }
   .dropzone.dragover { outline: 2px solid var(--text); outline-offset: 2px; }
   .seat { background: var(--bg2); border: 1px solid var(--card-border); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
@@ -193,7 +199,7 @@
   .chip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px; margin-top: 8px; cursor: grab; }
   .chip strong { flex: 1 1 140px; font-size: 14px; font-weight: 600; }
   .chip input[type=number] { width: 72px; flex: none; }
-  .chip select { flex: 1 1 180px; min-width: 160px; max-width: none; }
+  .chip select { flex: 1 1 180px; min-width: 0; max-width: 100%; }
   .org-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .org-col { background: var(--bg2); border: 1px solid var(--card-border); border-radius: 14px; padding: 14px; }
   .action-line { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(120px, 0.7fr) 150px 140px 36px; gap: 8px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--border); }
@@ -262,6 +268,7 @@
       <p class="lede">Use this when you are assessing a client’s people. Map who owns the work, compare it with what they say they do, and leave with a future org, an action plan, and a report for the owner.</p>
       <div class="btn-row">
         <button type="button" class="btn-primary" id="startBtn" onclick="startAssessment()">Start an assessment</button>
+        <button type="button" class="btn-secondary" id="freshBtn" onclick="startFresh()">Start a new assessment</button>
         <button type="button" class="btn-secondary" id="loadSampleBtn" onclick="loadSample()">Load a sample client</button>
         <button type="button" class="btn-secondary" onclick="document.getElementById('openFile').click()">Open a saved file</button>
       </div>
@@ -290,6 +297,13 @@
 <p class="footer-note no-print">Privacy: what you type stays in this browser. It is not sent to structure or to anyone else. Self-input files, prior assessments, and performance reviews come in only when you open them. Download a file if you want a copy. Remove the assessment when you are done on a shared computer.</p>
 <div id="printMount"></div>
 <div id="tour" class="tour no-print" hidden></div>
+<div id="confirmLayer" class="confirm-layer no-print" hidden>
+  <div class="confirm-card" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmBody"></p>
+    <div class="btn-row" id="confirmButtons"></div>
+  </div>
+</div>
 <input class="file-input" type="file" id="openFile" accept="application/json,.json" onchange="onOpenFile(this)">
 <script>
 (function () {
@@ -329,12 +343,16 @@
     ['export', 'Report']
   ];
   var HOW = [
-    ['1', 'Name the client, then pick a starter list for their trade.'],
-    ['2', 'Add the people, or bring them in from a spreadsheet.'],
-    ['3', 'Mark an owner and a rough share of the week. Import what each person says they do.'],
-    ['4', 'Assess each person, or open a performance review file and match the names.'],
-    ['5', 'Move the work onto the seats you want, including seats you still have to hire.'],
-    ['6', 'Turn the gaps into an action list with a 30, 60, or 90 day check, then print the report the owner can read.']
+    ['1', 'Setup. Name the client and pick a starter list.'],
+    ['2', 'People. Add the team, or paste them from a spreadsheet.'],
+    ['3', 'Activity map. Mark an owner and a rough share of the week.'],
+    ['4', 'Self-input. Import what each person says they do.'],
+    ['5', 'Assess. Score each person.'],
+    ['6', 'Analysis. See who is over a full week, and where work has no owner.'],
+    ['7', 'Recommendations. Choose keep, coach, reassign, or replace, and write the role adjustment.'],
+    ['8', 'Future org. Move the work onto the seats you want.'],
+    ['9', 'Actions. Give each next step an owner and a date.'],
+    ['10', 'Report. Print the page the owner can read.']
   ];
   var DEPTS = ['Sales', 'Estimating', 'Operations/Field', 'PM', 'Purchasing', 'Finance', 'Admin', 'People/HR', 'Marketing', 'IT', 'Leadership'];
   var TEMPLATES = [
@@ -1045,6 +1063,20 @@
     show(a && a.view && a.view !== 'home' ? a.view : 'map');
   }
   function field(label, input) { return h('label', { class: 'field' }, h('span', { text: label }), input); }
+  function askConfirm(title, text, buttons) {
+    var layer = document.getElementById('confirmLayer');
+    var host = document.getElementById('confirmButtons');
+    document.getElementById('confirmTitle').textContent = title;
+    document.getElementById('confirmBody').textContent = text;
+    clear(host);
+    buttons.forEach(function (btn) {
+      host.appendChild(h('button', { type: 'button', class: btn.primary ? 'btn-primary' : 'btn-secondary', onclick: function () {
+        layer.hidden = true;
+        if (btn.run) btn.run();
+      } }, btn.label));
+    });
+    layer.hidden = false;
+  }
   function textInput(value, placeholder, oninput) {
     return h('input', { type: 'text', value: value || '', placeholder: placeholder || '', autocomplete: 'off', oninput: oninput });
   }
@@ -1082,7 +1114,10 @@
         ),
         h('p', { class: 'msg', id: 'fileMsg' })
       ),
-      h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'btn-primary', onclick: function () { show('people'); } }, 'People →'))
+      h('div', { class: 'btn-row' },
+        h('button', { type: 'button', class: 'btn-secondary', onclick: startFresh }, 'Start a new assessment'),
+        h('button', { type: 'button', class: 'btn-primary', onclick: function () { show('people'); } }, 'People')
+      )
     ));
   }
   function renderPeople() {
@@ -1155,8 +1190,9 @@
     });
     root.appendChild(roster);
     root.appendChild(h('div', { class: 'btn-row' },
-      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('setup'); } }, '← Setup'),
-      h('button', { type: 'button', class: 'btn-primary', onclick: function () { show('map'); } }, 'Activity map →')
+      h('button', { type: 'button', class: 'btn-secondary', onclick: startFresh }, 'Start a new assessment'),
+      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('setup'); } }, 'Setup'),
+      h('button', { type: 'button', class: 'btn-primary', onclick: function () { show('map'); } }, 'Activity map')
     ));
   }
   function addPerson(name) {
@@ -1178,7 +1214,15 @@
     var a = active();
     var p = personById(id);
     if (!a || !p) return;
-    if (!window.confirm('Remove ' + personName(p) + ' from this assessment? Their activity assignments go too.')) return;
+    askConfirm('Remove ' + personName(p) + '?', 'Their activity assignments go too.', [
+      { label: 'Cancel' },
+      { label: 'Remove', primary: true, run: function () { finishRemovePerson(id); } }
+    ]);
+  }
+  function finishRemovePerson(id) {
+    var a = active();
+    var p = personById(id);
+    if (!a || !p) return;
     a.people = a.people.filter(function (x) { return x.id !== id; });
     a.activities.forEach(function (act) { act.assignments = act.assignments.filter(function (as) { return as.personId !== id; }); });
     if (a.future && a.future.seats) {
@@ -1232,8 +1276,8 @@
     grid.appendChild(loadPanel(f));
     root.appendChild(grid);
     root.appendChild(h('div', { class: 'btn-row' },
-      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('people'); } }, '← People'),
-      h('button', { type: 'button', class: 'btn-primary', onclick: function () { show('self'); } }, 'Self-input →')
+      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('people'); } }, 'People'),
+      h('button', { type: 'button', class: 'btn-primary', onclick: function () { show('self'); } }, 'Self-input')
     ));
   }
   function flagStrip(f) {
@@ -1340,7 +1384,16 @@
     var a = active();
     var act = activityById(id);
     if (!a || !act) return;
-    if (act.assignments.length && !window.confirm('Remove ' + (act.name || 'this activity') + '? The assignments on it go too.')) return;
+    var run = function () { finishRemoveActivity(id); };
+    if (!act.assignments.length) { run(); return; }
+    askConfirm('Remove ' + (act.name || 'this activity') + '?', 'The assignments on it go too.', [
+      { label: 'Cancel' },
+      { label: 'Remove', primary: true, run: run }
+    ]);
+  }
+  function finishRemoveActivity(id) {
+    var a = active();
+    if (!a) return;
     a.activities = a.activities.filter(function (x) { return x.id !== id; });
     if (a.future && a.future.moves) a.future.moves = a.future.moves.filter(function (move) { return move.activityId !== id; });
     touch(a);
@@ -1477,8 +1530,8 @@
       p.performanceImport ? h('p', { class: 'hint', style: 'margin-top:6px', text: performanceHint(p) }) : null
     ));
     root.appendChild(h('div', { class: 'btn-row narrow' },
-      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('self'); } }, '← Self-input'),
-      h('button', { type: 'button', class: 'btn-primary', onclick: function () { show('analysis'); } }, 'Analysis →'),
+      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('self'); } }, 'Self-input'),
+      h('button', { type: 'button', class: 'btn-primary', onclick: function () { show('analysis'); } }, 'Analysis'),
       h('button', { type: 'button', class: 'linkish', onclick: function () { show.keep = true; show('recs'); var node = document.getElementById('rec-' + p.id); if (node) node.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 'Recommendation for ' + personName(p))
     ));
   }
@@ -1533,8 +1586,8 @@
     root.appendChild(gapsBlock(f));
     root.appendChild(payBlock(pay));
     root.appendChild(h('div', { class: 'btn-row' },
-      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('person'); } }, '← Assess'),
-      h('button', { type: 'button', class: 'btn-primary', onclick: function () { show('recs'); } }, 'Recommendations →')
+      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('person'); } }, 'Assess'),
+      h('button', { type: 'button', class: 'btn-primary', onclick: function () { show('recs'); } }, 'Recommendations')
     ));
   }
   function overviewBlock(a, f) {
@@ -1699,8 +1752,8 @@
       root.appendChild(card);
     });
     root.appendChild(h('div', { class: 'btn-row narrow' },
-      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('analysis'); } }, '← Analysis'),
-      h('button', { type: 'button', class: 'btn-primary', onclick: function () { show('future'); } }, 'Future org →')
+      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('analysis'); } }, 'Analysis'),
+      h('button', { type: 'button', class: 'btn-primary', onclick: function () { show('future'); } }, 'Future org')
     ));
   }
   function renderExport() {
@@ -2198,6 +2251,21 @@
     textReader.onerror = function () { setImportMsg('Could not read that file. Try pasting the names instead.'); };
     textReader.readAsText(file);
   }
+  function finishFresh() {
+    var current = active();
+    if (current) DB.assessments = DB.assessments.filter(function (item) { return item.id !== current.id; });
+    startAssessment();
+  }
+  function startFresh() {
+    var current = active();
+    var empty = !current || (!current.people.length && !current.activities.length && !String(current.companyName || '').trim());
+    if (empty) { startAssessment(); return; }
+    askConfirm('Start a new assessment?', 'This clears the assessment on screen. Download a copy first if you want to keep it.', [
+      { label: 'Cancel' },
+      { label: 'Download, then start', run: function () { exportAssessment(); finishFresh(); } },
+      { label: 'Start without a copy', primary: true, run: finishFresh }
+    ]);
+  }
   function startAssessment() {
     var item = normalizeAssessment({
       companyName: '',
@@ -2218,7 +2286,12 @@
     var item = null;
     DB.assessments.forEach(function (a) { if (a.id === id) item = a; });
     if (!item) return;
-    if (!window.confirm('Remove “' + companyName(item) + '” from this browser? A file you already downloaded is not affected.')) return;
+    askConfirm('Remove ' + companyName(item) + ' from this browser?', 'A file you already downloaded is not affected.', [
+      { label: 'Cancel' },
+      { label: 'Remove', primary: true, run: function () { finishDeleteAssessment(id); } }
+    ]);
+  }
+  function finishDeleteAssessment(id) {
     DB.assessments = DB.assessments.filter(function (a) { return a.id !== id; });
     if (DB.activeId === id) DB.activeId = DB.assessments[0] ? DB.assessments[0].id : null;
     show('home');
@@ -2386,11 +2459,16 @@
   function loadSample() {
     var existing = null;
     DB.assessments.forEach(function (a) { if (a.sampleKey === 'harbor-pine') existing = a; });
-    if (existing && !window.confirm('Replace the Harbor & Pine sample with a fresh copy? Your other clients stay on this browser.')) {
-      DB.activeId = existing.id;
-      show('map');
+    if (existing) {
+      askConfirm('Replace the Harbor & Pine sample?', 'Your other clients stay on this browser. Cancel keeps the sample you already have.', [
+        { label: 'Keep the current sample', run: function () { DB.activeId = existing.id; show('map'); persistNow(); } },
+        { label: 'Replace it', primary: true, run: function () { installSample(); } }
+      ]);
       return;
     }
+    installSample();
+  }
+  function installSample() {
     DB.assessments = DB.assessments.filter(function (a) { return a.sampleKey !== 'harbor-pine'; });
     var sample = buildSample();
     DB.assessments.unshift(sample);
@@ -2438,6 +2516,17 @@
     });
     return h('div', {}, grid, h('p', { class: 'msg', id: 'templateMsg' }));
   }
+  function finishReplaceTemplate(a, tpl) {
+    a.activities = tpl.activities.map(function (row) { return blankActivity(row[0], row[1]); });
+    a.future.moves = [];
+    a.tradeTemplate = tpl.id;
+    touch(a);
+    var onSetup = document.getElementById('view-setup').classList.contains('active');
+    if (onSetup) renderSetup();
+    else renderMap();
+    flashTemplate('Using the ' + tpl.name + ' list (' + a.activities.length + ' activities).');
+    scheduleSave();
+  }
   function applyTemplate(id, mode) {
     var a = active();
     var tpl = templateById(id);
@@ -2446,12 +2535,13 @@
     var filled = 0;
     if (mode === 'replace') {
       var assigned = a.activities.some(function (act) { return act.assignments && act.assignments.length; });
-      if (a.activities.length && !window.confirm(assigned
-        ? 'Replace the activity list with ' + tpl.name + '? Assignments on the current list will be removed.'
-        : 'Replace the activity list with ' + tpl.name + '?')) return;
-      a.activities = tpl.activities.map(function (row) { return blankActivity(row[0], row[1]); });
-      a.future.moves = [];
-      added = a.activities.length;
+      var go = function () { finishReplaceTemplate(a, tpl); };
+      if (!a.activities.length) { go(); return; }
+      askConfirm('Replace the activity list with ' + tpl.name + '?', assigned ? 'Assignments on the current list will be removed.' : 'The current list will be replaced.', [
+        { label: 'Cancel' },
+        { label: 'Replace', primary: true, run: go }
+      ]);
+      return;
     } else {
       var have = {};
       a.activities.forEach(function (act) { have[normKey(act.name)] = act; });
@@ -2893,8 +2983,8 @@
       ));
     }
     root.appendChild(h('div', { class: 'btn-row' },
-      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('map'); } }, '← Activity map'),
-      h('button', { type: 'button', class: 'btn-primary', onclick: function () { show('person'); } }, 'Assess people →')
+      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('map'); } }, 'Activity map'),
+      h('button', { type: 'button', class: 'btn-primary', onclick: function () { show('person'); } }, 'Assess people')
     ));
   }
   function removeSelf(id) {
@@ -3114,7 +3204,17 @@
   function startFutureFromToday() {
     var a = active();
     if (!a) return;
-    if ((a.future.seats || []).length && !window.confirm('Replace the future org with a copy of today’s seats?')) return;
+    var go = function () { finishFutureFromToday(a); };
+    if ((a.future.seats || []).length) {
+      askConfirm('Replace the future org?', 'This copies today’s seats over the future org you have now.', [
+        { label: 'Cancel' },
+        { label: 'Replace', primary: true, run: go }
+      ]);
+      return;
+    }
+    go();
+  }
+  function finishFutureFromToday(a) {
     var seats = a.people.map(function (p) {
       return { id: uid('seat'), title: p.role || personName(p), personId: p.id };
     });
@@ -3245,7 +3345,6 @@
         h('p', { class: 'hint', text: 'Start from today’s map, then move work onto new seats. An open seat is one nobody fills yet.' })
       ));
     }
-    root.appendChild(futureSummary(a));
     var board = h('div', { class: 'board' });
     var loose = h('div', { class: 'card dropzone', id: 'drop-unassigned' }, h('h3', { text: 'Not placed yet' }), h('p', { class: 'hint', text: 'Drop work here to take it off a seat.' }));
     var placedActs = {};
@@ -3278,12 +3377,18 @@
         h('input', { type: 'text', value: seat.title, 'aria-label': 'Seat title', oninput: function (e) { seat.title = e.target.value; touch(a); scheduleSave(); paintFutureLoads(); } }),
         who,
         h('button', { type: 'button', class: 'linkish', onclick: function () {
-          if ((a.future.moves || []).some(function (move) { return move.seatId === seat.id; }) && !window.confirm('Remove ' + (seat.title || 'this seat') + '? The work on it goes back to unassigned.')) return;
-          a.future.seats = a.future.seats.filter(function (item) { return item.id !== seat.id; });
-          a.future.moves = (a.future.moves || []).filter(function (move) { return move.seatId !== seat.id; });
-          touch(a);
-          renderFuture();
-          scheduleSave();
+          var run = function () {
+            a.future.seats = a.future.seats.filter(function (item) { return item.id !== seat.id; });
+            a.future.moves = (a.future.moves || []).filter(function (move) { return move.seatId !== seat.id; });
+            touch(a);
+            renderFuture();
+            scheduleSave();
+          };
+          if (!(a.future.moves || []).some(function (move) { return move.seatId === seat.id; })) { run(); return; }
+          askConfirm('Remove ' + (seat.title || 'this seat') + '?', 'The work on it goes back to unassigned.', [
+            { label: 'Cancel' },
+            { label: 'Remove', primary: true, run: run }
+          ]);
         } }, 'Remove seat')
       );
       if (!person) {
@@ -3297,6 +3402,7 @@
     board.appendChild(loose);
     board.appendChild(seatWrap);
     root.appendChild(board);
+    root.appendChild(futureSummary(a));
     var openCount = futureSnapshot(a).seats.filter(function (row) { return row.open; }).length;
     root.appendChild(h('div', { class: 'btn-row' },
       h('button', { type: 'button', class: 'btn-secondary', onclick: exportOpenSeats }, 'Download open seats'),
@@ -3305,8 +3411,8 @@
       h('span', { class: 'hint', text: openCount ? openCount + (openCount === 1 ? ' open seat' : ' open seats') : 'No open seats' })
     ));
     root.appendChild(h('div', { class: 'btn-row' },
-      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('recs'); } }, '← Recommendations'),
-      h('button', { type: 'button', class: 'btn-primary', onclick: function () { show('actions'); } }, 'Action plan →')
+      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('recs'); } }, 'Recommendations'),
+      h('button', { type: 'button', class: 'btn-primary', onclick: function () { show('actions'); } }, 'Actions')
     ));
   }
   function exportOpenSeats() {
@@ -3368,6 +3474,57 @@
     if (item.key && item.key.indexOf('seat:') === 0) return 'consultant';
     return 'client';
   }
+  function namedClientOwner(a) {
+    var found = null;
+    (a.people || []).forEach(function (p) {
+      if (!found && /\bowner\b/i.test(String(p.role || ''))) found = p;
+    });
+    return found;
+  }
+  function personOn(a, id) {
+    var found = null;
+    (a.people || []).forEach(function (p) { if (p.id === id) found = p; });
+    return found;
+  }
+  function displayOwner(a, item) {
+    if (item.ownerRole === 'consultant') return String(a.consultantName || '').trim() || 'Consultant';
+    var person = item.personId ? personOn(a, item.personId) : null;
+    if (person) return personName(person);
+    var owner = namedClientOwner(a);
+    return owner ? personName(owner) : 'Client';
+  }
+  function plannedLoads(a) {
+    var snap = futureSnapshot(a);
+    if (!snap.seats.length) return null;
+    var byId = {};
+    snap.seats.forEach(function (row) {
+      if (!row.person) return;
+      var id = row.person.id;
+      if (!byId[id]) byId[id] = { person: row.person, total: 0, count: 0, max: 0 };
+      byId[id].total += row.total;
+      row.items.forEach(function (item) {
+        byId[id].count += 1;
+        if ((item.pct || 0) > byId[id].max) byId[id].max = item.pct || 0;
+      });
+    });
+    var over = [], thin = [];
+    Object.keys(byId).forEach(function (id) {
+      var row = byId[id];
+      if (row.total > 100) over.push(row);
+      else if (row.count >= 5 && row.max < 40) thin.push(row);
+    });
+    return { future: true, over: over, thin: thin };
+  }
+  function loadPicture(a) {
+    var planned = plannedLoads(a);
+    if (planned) return planned;
+    var f = findings(a);
+    return {
+      future: false,
+      over: f.over.map(function (s) { return { person: s.person, total: s.total, count: s.count, max: s.max }; }),
+      thin: f.thin.map(function (s) { return { person: s.person, total: s.total, count: s.count, max: s.max }; })
+    };
+  }
   function suggestActions(a) {
     var f = findings(a);
     var items = [];
@@ -3384,26 +3541,26 @@
     f.side.forEach(function (side) {
       items.push({ key: 'side:' + normKey(side.activity), source: 'overlap', title: 'Give ' + side.activity + ' a real home', detail: side.person + ' owns it as ' + side.pct + '% of a larger seat.', owner: side.person });
     });
-    f.over.forEach(function (s) {
-      items.push({ key: 'over:' + s.person.id, source: 'overload', title: 'Bring ' + personName(s.person) + ' under a full week', detail: 'The map has them at ' + s.total + '% of the week.', owner: s.person.manager || a.consultantName || '' });
+    var loads = loadPicture(a);
+    loads.over.forEach(function (s) {
+      items.push({ key: 'over:' + s.person.id, source: 'overload', personId: s.person.id, ownerRole: 'client', title: personName(s.person) + ': bring the week under 100%', detail: loads.future ? ('After the moves, ' + personName(s.person) + ' is at ' + s.total + '% of the week.') : ('Today the map has them at ' + s.total + '% of the week.'), dueDays: 30 });
     });
-    f.thin.forEach(function (s) {
-      items.push({ key: 'thin:' + s.person.id, source: 'overload', title: 'Give ' + personName(s.person) + ' one main seat', detail: 'They are on ' + s.count + ' activities, and none is 40% or more of the week.', owner: s.person.manager || a.consultantName || '' });
+    loads.thin.forEach(function (s) {
+      items.push({ key: 'thin:' + s.person.id, source: 'overload', personId: s.person.id, ownerRole: 'client', title: personName(s.person) + ': give them one main seat', detail: (loads.future ? 'After the moves, they are on ' : 'Today they are on ') + s.count + ' activities, and none is 40% or more of the week.', dueDays: 30 });
     });
     a.people.forEach(function (p) {
       if (!p.recommendation) return;
-      var verb = p.recommendation === 'keep' ? 'Keep ' + personName(p) + ' and do the next step' : p.recommendation === 'coach' ? 'Coach ' + personName(p) : p.recommendation === 'reassign' ? 'Change the seat for ' + personName(p) : 'Decide who should hold ' + (p.role || personName(p) + '’s seat');
       var client = clientCopyForPerson(p);
       var role = actionOwnerRole({ source: 'recommendation', key: 'rec:' + p.id }, p);
       items.push({
         key: 'rec:' + p.id,
         source: 'recommendation',
-        title: verb,
-        detail: String(p.actionPlan || '').trim(),
+        personId: p.id,
+        title: client.title,
+        detail: client.detail,
         clientTitle: client.title,
         clientDetail: client.detail,
         ownerRole: role,
-        owner: role === 'consultant' ? (a.consultantName || 'Consultant') : 'Client',
         dueDays: actionHorizon({ source: 'recommendation' }, p)
       });
     });
@@ -3414,19 +3571,72 @@
     return items.map(function (item) {
       var role = item.ownerRole || actionOwnerRole(item, null);
       var days = item.dueDays || actionHorizon(item, null);
-      return {
+      var built = {
         id: uid('do'),
         key: item.key,
         source: item.source,
         title: item.title,
         detail: item.detail || '',
-        clientTitle: item.clientTitle || '',
-        clientDetail: item.clientDetail || '',
+        clientTitle: item.clientTitle || item.title,
+        clientDetail: item.clientDetail || item.detail || '',
         ownerRole: role,
-        owner: item.owner || (role === 'consultant' ? (a.consultantName || 'Consultant') : 'Client'),
+        personId: item.personId || '',
         dueDate: addDays(todayISO(), days),
         status: 'open'
       };
+      built.owner = displayOwner(a, built);
+      return built;
+    });
+  }
+  function syncActionCopy(a, item) {
+    if (!item.personId && item.key) {
+      var match = /^(?:rec|over|thin):(.+)$/.exec(item.key);
+      if (match) item.personId = match[1];
+    }
+    if (item.source === 'recommendation') {
+      var generic = /^(Keep |Coach |Change the seat for |Decide who should hold )/.test(item.title || '');
+      if (generic && item.clientTitle) {
+        item.title = item.clientTitle;
+        if (item.clientDetail) item.detail = item.clientDetail;
+      }
+    }
+    item.clientTitle = item.title || '';
+    item.clientDetail = item.detail || '';
+    if (!item.ownerRole) {
+      var person = item.personId ? personOn(a, item.personId) : null;
+      item.ownerRole = (item.source === 'overload') ? 'client' : actionOwnerRole(item, person);
+    }
+    item.owner = displayOwner(a, item);
+  }
+  function refreshLoadLines(a) {
+    if (!a) return;
+    var live = {};
+    suggestActions(a).forEach(function (item) {
+      if (item.key && (item.key.indexOf('over:') === 0 || item.key.indexOf('thin:') === 0)) live[item.key] = item;
+    });
+    a.actions = (a.actions || []).filter(function (item) {
+      if (!item.key || (item.key.indexOf('over:') !== 0 && item.key.indexOf('thin:') !== 0)) return true;
+      if (item.status === 'doing' || item.status === 'done') return true;
+      return !!live[item.key];
+    });
+    var byKey = {};
+    a.actions.forEach(function (item) { if (item.key) byKey[item.key] = item; });
+    Object.keys(live).forEach(function (key) {
+      var item = live[key];
+      var prev = byKey[key];
+      if (prev && (prev.status === 'doing' || prev.status === 'done')) return;
+      if (prev) {
+        prev.title = item.title;
+        prev.detail = item.detail;
+        prev.clientTitle = item.title;
+        prev.clientDetail = item.detail;
+        prev.personId = item.personId;
+        prev.source = item.source;
+        if (!prev.ownerRole) prev.ownerRole = 'client';
+        prev.owner = displayOwner(a, prev);
+        return;
+      }
+      a.actions.push(item);
     });
   }
   function buildActions() {
@@ -3444,9 +3654,10 @@
         prev.clientTitle = item.clientTitle;
         prev.clientDetail = item.clientDetail;
         prev.source = item.source;
+        if (!prev.personId) prev.personId = item.personId || '';
         if (!prev.ownerRole) prev.ownerRole = item.ownerRole || 'client';
         if (!prev.dueDate) prev.dueDate = item.dueDate;
-        if (!String(prev.owner || '').trim()) prev.owner = item.owner;
+        prev.owner = displayOwner(a, prev);
         return;
       }
       a.actions.push(item);
@@ -3479,7 +3690,9 @@
     var a = active();
     clear(root);
     if (!a) return;
-    root.appendChild(h('div', { class: 'eyebrow', text: 'Step 9 · Action plan' }));
+    refreshLoadLines(a);
+    a.actions.forEach(function (item) { syncActionCopy(a, item); });
+    root.appendChild(h('div', { class: 'eyebrow', text: 'Step 9 · Actions' }));
     root.appendChild(h('h2', null, 'What happens ', h('em', { text: 'next.' })));
     root.appendChild(h('p', { class: 'lede', text: 'Build the list from the gaps, the overlaps, the overloads, and the recommendations. Give each line an owner, a date, and a status. Set the day you will look again.' }));
     root.appendChild(h('div', { class: 'card' },
@@ -3498,7 +3711,7 @@
       h('div', { class: 'fields', style: 'margin-top:12px;max-width:280px' },
         field('Reassessment date', h('input', { type: 'date', value: /^\d{4}-\d{2}-\d{2}$/.test(a.reassessDate) ? a.reassessDate : '', oninput: function (e) { a.reassessDate = e.target.value; a.reassessHorizon = ''; touch(a); scheduleSave(); } }))
       ),
-      h('p', { class: 'hint', text: a.reassessDate ? 'Come back on ' + formatDate(a.reassessDate) + '.' : 'Pick a horizon, or type the date.' })
+      h('p', { class: 'hint', text: a.reassessDate ? 'Reassess by ' + formatDate(a.reassessDate) + '.' : 'Pick a horizon, or type the date.' })
     ));
     root.appendChild(h('div', { class: 'btn-row' },
       h('button', { type: 'button', class: 'btn-primary', onclick: buildActions }, 'Build from this assessment'),
@@ -3519,21 +3732,24 @@
       root.appendChild(h('div', { class: 'action-line' },
         h('div', {},
           h('div', { class: 'src', text: sourceLabel(item.source) }),
-          h('input', { type: 'text', value: item.title, 'aria-label': 'Action', placeholder: 'What will be done', oninput: function (e) { item.title = e.target.value; touch(a); scheduleSave(); } }),
-          h('textarea', { style: 'margin-top:6px;min-height:60px', text: item.detail, placeholder: 'The detail, for the working list.', oninput: function (e) { item.detail = e.target.value; touch(a); scheduleSave(); } })
+          h('input', { type: 'text', value: item.title, 'aria-label': 'Action', placeholder: 'What will be done', oninput: function (e) { item.title = e.target.value; item.clientTitle = item.title; touch(a); scheduleSave(); } }),
+          h('textarea', { style: 'margin-top:6px;min-height:60px', text: item.detail, placeholder: 'Role adjustment and next steps', oninput: function (e) { item.detail = e.target.value; item.clientDetail = item.detail; touch(a); scheduleSave(); } })
         ),
-        field('Who does this', (function () {
-          var sel = h('select', { 'aria-label': 'Who does this', onchange: function (e) {
-            item.ownerRole = e.target.value;
-            item.owner = e.target.value === 'consultant' ? (a.consultantName || 'Consultant') : 'Client';
-            touch(a); scheduleSave(); renderActions();
-          } });
-          var role = item.ownerRole || (String(item.owner || '') === (a.consultantName || 'Consultant') ? 'consultant' : 'client');
-          [['client', 'Client'], ['consultant', 'Consultant']].forEach(function (opt) {
-            sel.appendChild(h('option', { value: opt[0], selected: role === opt[0] ? 'selected' : false, text: opt[1] }));
-          });
-          return sel;
-        })()),
+        h('div', {},
+          field('Who does this', (function () {
+            var sel = h('select', { 'aria-label': 'Who does this', onchange: function (e) {
+              item.ownerRole = e.target.value;
+              item.owner = displayOwner(a, item);
+              touch(a); scheduleSave(); renderActions();
+            } });
+            var role = item.ownerRole || 'client';
+            [['client', 'Client'], ['consultant', 'Consultant']].forEach(function (opt) {
+              sel.appendChild(h('option', { value: opt[0], selected: role === opt[0] ? 'selected' : false, text: opt[1] }));
+            });
+            return sel;
+          })()),
+          h('p', { class: 'hint', text: 'Owner: ' + displayOwner(a, item) })
+        ),
         field('Due', h('input', { type: 'date', value: /^\d{4}-\d{2}-\d{2}$/.test(item.dueDate) ? item.dueDate : '', oninput: function (e) { item.dueDate = e.target.value; touch(a); scheduleSave(); } })),
         field('Status', (function () {
           var sel = h('select', { 'aria-label': 'Status', onchange: function (e) { item.status = e.target.value; touch(a); scheduleSave(); } });
@@ -3545,15 +3761,15 @@
         h('button', { type: 'button', class: 'remove-btn', 'aria-label': 'Remove action', onclick: function () { a.actions = a.actions.filter(function (row) { return row.id !== item.id; }); touch(a); renderActions(); scheduleSave(); } }, '×')
       ));
     });
-    root.appendChild(h('p', { class: 'hint', text: 'The working list can name a keep, coach, reassign, or replace call. The client report uses the role adjustments and the next steps instead, and it leaves out pay and private notes.' }));
+    root.appendChild(h('p', { class: 'hint', text: 'The title and notes here are the same words the client report prints. Client means the person this line is about, or the client owner when it is not about one person. Consultant means the name in Setup. The Why field on Recommendations stays off the report, along with pay and private notes.' }));
     root.appendChild(h('div', { class: 'btn-row' },
       h('button', { type: 'button', class: 'btn-secondary', onclick: exportActionsCsv }, 'Download CSV'),
       h('button', { type: 'button', class: 'btn-secondary', onclick: function () { printIntent.kind = 'actions'; doPrint(companyName(a) + ' action plan'); } }, 'Print the action plan')
     ));
     root.appendChild(progressCard(a));
     root.appendChild(h('div', { class: 'btn-row' },
-      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('future'); } }, '← Future org'),
-      h('button', { type: 'button', class: 'btn-primary', onclick: function () { printIntent.report = 'owner'; show('export'); } }, 'Client report →')
+      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('future'); } }, 'Future org'),
+      h('button', { type: 'button', class: 'btn-primary', onclick: function () { printIntent.report = 'owner'; show('export'); } }, 'Client report')
     ));
   }
   function csvCell(value) {
@@ -3574,9 +3790,7 @@
       lines.push(['Reassess the team', 'Check the changes from this assessment' + (a.reassessHorizon ? ' (' + a.reassessHorizon + ' days).' : '.'), 'Consultant', a.reassessDate, 'Reassessment', 'Not started'].map(csvCell).join(','));
     }
     rows.forEach(function (item) {
-      var title = item.clientTitle || item.title;
-      var notes = item.source === 'recommendation' ? (item.clientDetail || '') : (item.clientDetail || item.detail || '');
-      lines.push([title, notes, item.owner || '', item.dueDate || '', sourceLabel(item.source), statusLabel(item.status)].map(csvCell).join(','));
+      lines.push([item.title, item.detail || '', displayOwner(a, item), item.dueDate || '', sourceLabel(item.source), statusLabel(item.status)].map(csvCell).join(','));
     });
     downloadBlob('\uFEFF' + lines.join('\r\n') + '\r\n', slug(a.companyName) + '-action-plan.csv', 'text/csv;charset=utf-8');
     setActionMsg('Downloaded a CSV. The columns are Name, Notes, Assignee, Due Date, Section, and Status. The internal reason stays off this file.');
@@ -3655,10 +3869,10 @@
       var then = thenByName[key];
       if (!then) return;
       if ((then.person.recommendation || '') !== (now.person.recommendation || '') && (then.person.recommendation || now.person.recommendation)) {
-        recChanges.push(personName(now.person) + ': ' + (recLabel(then.person.recommendation) || 'no call') + ' → ' + (recLabel(now.person.recommendation) || 'no call'));
+        recChanges.push(personName(now.person) + ': ' + (recLabel(then.person.recommendation) || 'no call') + ' to ' + (recLabel(now.person.recommendation) || 'no call'));
       }
       if (Math.abs((then.total || 0) - (now.total || 0)) >= 10) {
-        loadChanges.push(personName(now.person) + ' ' + then.total + '% → ' + now.total + '%');
+        loadChanges.push(personName(now.person) + ' ' + then.total + '% to ' + now.total + '%');
       }
     });
     var addedPeople = current.people.filter(function (p) { return normKey(p.name) && !thenPeople[normKey(p.name)]; }).map(personName);
@@ -3685,21 +3899,13 @@
       return wrap;
     }
     rows.forEach(function (item) {
+      syncActionCopy(a, item);
       var title = item.title;
       var detail = item.detail || '';
-      if (clientSafe) {
-        if (item.source === 'recommendation') {
-          title = item.clientTitle || item.title;
-          detail = item.clientDetail || '';
-        } else {
-          title = item.clientTitle || item.title;
-          detail = item.clientDetail || item.detail || '';
-        }
-        if (detail && title && detail.indexOf(title) === 0) detail = detail.slice(title.length).replace(/^[:.\s]+/, '');
-      }
+      if (detail && title && detail.indexOf(title) === 0) detail = detail.slice(title.length).replace(/^[:.\s]+/, '');
       wrap.appendChild(h('div', { class: 'avoid' },
         h('p', {}, h('strong', { text: title })),
-        h('p', { class: 'hint', text: [item.owner ? 'Owner: ' + item.owner : '', item.dueDate ? 'Due ' + formatDate(item.dueDate) : '', statusLabel(item.status)].filter(Boolean).join(' · ') }),
+        h('p', { class: 'hint', text: ['Owner: ' + displayOwner(a, item), item.dueDate ? 'Due ' + formatDate(item.dueDate) : '', statusLabel(item.status)].filter(Boolean).join(' · ') }),
         detail ? h('p', { text: detail }) : null
       ));
     });
@@ -3710,7 +3916,7 @@
     paper.appendChild(paperHeader('Action plan', a));
     paper.appendChild(h('h2', { text: 'What happens next' }));
     paper.appendChild(h('p', { text: 'Working list for ' + companyName(a) + '. This copy is for the structure team.' }));
-    if (a.reassessDate) paper.appendChild(h('p', { text: 'Reassess on ' + formatDate(a.reassessDate) + (a.reassessHorizon ? ' (' + a.reassessHorizon + ' days).' : '.') }));
+    if (a.reassessDate) paper.appendChild(h('p', { text: 'Reassess by ' + formatDate(a.reassessDate) + '.' }));
     paper.appendChild(paperActions(a, false));
     paper.appendChild(h('div', { class: 'paper-foot' }, h('span', { text: 'Growth needs structure. We build it.' }), h('span', { text: 'structure' })));
     return paper;
@@ -3769,8 +3975,11 @@
       paper.appendChild(block);
     });
     if (snap.unassigned.length) paper.appendChild(h('p', { text: 'Still unassigned: ' + snap.unassigned.map(function (act) { return act.name || 'Untitled'; }).join(', ') + '.' }));
-    paper.appendChild(h('h3', { text: 'Action plan' }));
-    if (a.reassessDate) paper.appendChild(h('p', { text: 'Reassess on ' + formatDate(a.reassessDate) + (a.reassessHorizon ? ', ' + a.reassessHorizon + ' days from when that date was set.' : '.') }));
+    var planned = plannedLoads(a);
+    if (planned && planned.over.length) paper.appendChild(h('p', { text: 'Still over a full week after the moves: ' + planned.over.map(function (s) { return personName(s.person) + ' at ' + s.total + '%'; }).join(', ') + '.' }));
+    refreshLoadLines(a);
+    paper.appendChild(h('h3', { text: 'Actions' }));
+    if (a.reassessDate) paper.appendChild(h('p', { text: 'Reassess by ' + formatDate(a.reassessDate) + '.' }));
     paper.appendChild(paperActions(a, true));
     paper.appendChild(h('div', { class: 'paper-foot' }, h('span', { text: companyName(a) })));
     return paper;
@@ -3869,6 +4078,7 @@
 
   window.loadSample = loadSample;
   window.startAssessment = startAssessment;
+  window.startFresh = startFresh;
   window.show = show;
   window.onOpenFile = onOpenFile;
 })();
