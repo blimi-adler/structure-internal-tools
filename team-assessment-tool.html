@@ -3126,6 +3126,26 @@
     owners.forEach(function (as) { if ((as.pct || 0) > top) top = as.pct; });
     return top || 20;
   }
+  function helperLoad(a, personId) {
+    var items = [];
+    var total = 0;
+    if (!personId) return { items: items, total: 0 };
+    (a.activities || []).forEach(function (act) {
+      (act.assignments || []).forEach(function (as) {
+        if (as.personId !== personId || as.role === 'owner') return;
+        var pct = Number(as.pct) || 0;
+        items.push({ name: act.name || 'Untitled', pct: pct });
+        total += pct;
+      });
+    });
+    return { items: items, total: total };
+  }
+  function helpsLine(help) {
+    if (!help || !help.items.length) return '';
+    return 'Helps on: ' + help.items.map(function (item) {
+      return item.name + (item.pct ? ' ' + item.pct + '%' : '');
+    }).join(', ') + ' · ' + help.total + '%';
+  }
   function futureSnapshot(a) {
     var seats = (a.future.seats || []).map(function (seat) {
       var person = null;
@@ -3283,18 +3303,26 @@
     if (!f.d.people.length) before.appendChild(h('p', { class: 'hint', text: 'No people on the map yet.' }));
     f.d.people.forEach(function (s) {
       var owned = s.items.filter(function (item) { return item.role === 'owner'; });
+      var help = helpsLine(helperLoad(a, s.person.id));
+      var todayLine = owned.length
+        ? owned.map(function (item) { return item.name + (item.pct ? ' ' + item.pct + '%' : ''); }).join(', ') + ' · ' + s.total + '% of the week today'
+        : (help ? help + ' of the week today' : 'Owns nothing yet · ' + s.total + '% of the week today');
       before.appendChild(h('div', { class: 'finding' },
         h('strong', { text: personName(s.person) + (s.person.role ? ' · ' + s.person.role : '') }),
-        h('p', { class: 'hint', text: (owned.length ? owned.map(function (item) { return item.name + (item.pct ? ' ' + item.pct + '%' : ''); }).join(', ') : 'Owns nothing yet') + ' · ' + s.total + '% of the week today' })
+        h('p', { class: 'hint', text: todayLine })
       ));
     });
     var after = h('div', { class: 'org-col' }, h('h3', { text: 'Next' }));
     if (!snap.seats.length) after.appendChild(h('p', { class: 'hint', text: 'No future seats yet. Start from today’s map, or add a seat such as Operations Manager or Office Manager.' }));
     snap.seats.forEach(function (row) {
       var who = row.open ? 'Open seat' : personName(row.person);
+      var help = row.person && !row.items.length ? helpsLine(helperLoad(a, row.person.id)) : '';
+      var nextLine = row.items.length
+        ? row.items.map(function (item) { return item.name + ' ' + item.pct + '%'; }).join(', ') + ' · ' + row.total + '% of the week after the moves' + (row.over ? ' · over a full week' : '')
+        : (help ? help + ' of the week' : 'No work on this seat yet · ' + row.total + '% of the week after the moves');
       after.appendChild(h('div', { class: 'finding' },
         h('strong', { text: row.title + ' · ' + who }),
-        h('p', { class: row.over ? 'gap-big' : 'hint', text: (row.items.length ? row.items.map(function (item) { return item.name + ' ' + item.pct + '%'; }).join(', ') : 'No work on this seat yet') + ' · ' + row.total + '% of the week after the moves' + (row.over ? ' · over a full week' : '') }),
+        h('p', { class: row.over ? 'gap-big' : 'hint', text: nextLine }),
         row.open ? toolLinks() : null
       ));
     });
@@ -3394,6 +3422,9 @@
       if (!person) {
         col.appendChild(h('p', { class: 'hint', text: 'Open seat. Copy the role list into the other tools. This page does not send it.' }));
         col.appendChild(toolLinks());
+      } else if (!a.activities.some(function (act) { return placedActs[act.id] === seat.id; })) {
+        var help = helpsLine(helperLoad(a, person.id));
+        if (help) col.appendChild(h('p', { class: 'hint', text: help + ' of the week.' }));
       }
       a.activities.forEach(function (act) { if (placedActs[act.id] === seat.id) col.appendChild(futureChip(a, act, seat.id)); });
       bindDrop(col, seat.id);
@@ -3961,12 +3992,14 @@
     paper.appendChild(h('h3', { text: 'The organization after these moves' }));
     if (!snap.seats.length) paper.appendChild(h('p', { text: 'The future seats have not been drawn yet.' }));
     snap.seats.forEach(function (row) {
+      var help = row.person && !row.items.length ? helpsLine(helperLoad(a, row.person.id)) : '';
       var block = h('div', { class: 'seat-block' + (row.open ? ' open' : '') },
         row.open ? h('div', { class: 'kicker-red', text: 'Open seat' }) : h('div', { class: 'paper-kicker', text: 'Seat' }),
         h('h3', { text: row.title }),
-        h('p', { text: (row.open ? 'Nobody in this seat yet.' : personName(row.person)) + (row.total ? ' · ' + row.total + '% of the week after the moves.' : ' · no time assigned on this future seat.') })
+        h('p', { text: (row.open ? 'Nobody in this seat yet.' : personName(row.person)) + (row.total ? ' · ' + row.total + '% of the week after the moves.' : (help ? '' : ' · no time assigned on this future seat.')) })
       );
       if (row.items.length) block.appendChild(h('p', { text: row.items.map(function (item) { return item.name + ' (' + item.pct + '%)'; }).join(', ') }));
+      else if (help) block.appendChild(h('p', { text: help + ' of the week.' }));
       else block.appendChild(h('p', { class: 'hint', text: 'No activities assigned yet.' }));
       if (row.open) {
         block.appendChild(h('p', { class: 'hint', text: 'Role clarity tool: ' + ROLE_CLARITY_URL }));
@@ -3977,6 +4010,7 @@
     if (snap.unassigned.length) paper.appendChild(h('p', { text: 'Still unassigned: ' + snap.unassigned.map(function (act) { return act.name || 'Untitled'; }).join(', ') + '.' }));
     var planned = plannedLoads(a);
     if (planned && planned.over.length) paper.appendChild(h('p', { text: 'Still over a full week after the moves: ' + planned.over.map(function (s) { return personName(s.person) + ' at ' + s.total + '%'; }).join(', ') + '.' }));
+    if (planned && planned.thin.length) paper.appendChild(h('p', { text: 'Still spread too thin after the moves: ' + planned.thin.map(function (s) { return personName(s.person) + ', ' + s.count + ' activities and none at 40% or more'; }).join('; ') + '.' }));
     refreshLoadLines(a);
     paper.appendChild(h('h3', { text: 'Actions' }));
     if (a.reassessDate) paper.appendChild(h('p', { text: 'Reassess by ' + formatDate(a.reassessDate) + '.' }));
