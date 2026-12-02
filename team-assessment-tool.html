@@ -119,7 +119,12 @@
   .pct-wrap { display: flex; align-items: center; gap: 4px; }
   .pct-wrap input { text-align: right; }
   .jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
-  .jump a { color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--border); }
+  .jump a, .tool-links a, button.linkish {
+    color: var(--text); font-size: 14px; font-weight: 600;
+    text-decoration: underline; text-underline-offset: 3px;
+    background: var(--bg2); border: 1px solid var(--card-border); border-radius: 999px; padding: 6px 12px;
+  }
+  .jump a:hover, .tool-links a:hover, button.linkish:hover { border-color: var(--text); color: var(--accent); }
   .groups { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .who-card .who-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
   .matrix-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--bg2); }
@@ -185,21 +190,22 @@
   .seat { background: var(--bg2); border: 1px solid var(--card-border); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
   .seat > input[type=text], .seat > select { margin-bottom: 8px; font-weight: 600; }
   .seat.open-seat { background: #F8F4EC; }
-  .chip { display: flex; gap: 8px; align-items: center; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px; margin-top: 8px; cursor: grab; }
-  .chip strong { flex: 1; font-size: 14px; font-weight: 600; }
-  .chip input[type=number] { width: 72px; }
-  .chip select { max-width: 140px; }
+  .chip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px; margin-top: 8px; cursor: grab; }
+  .chip strong { flex: 1 1 140px; font-size: 14px; font-weight: 600; }
+  .chip input[type=number] { width: 72px; flex: none; }
+  .chip select { flex: 1 1 180px; min-width: 160px; max-width: none; }
   .org-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .org-col { background: var(--bg2); border: 1px solid var(--card-border); border-radius: 14px; padding: 14px; }
   .action-line { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(120px, 0.7fr) 150px 140px 36px; gap: 8px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--border); }
   .action-line .src { font-size: 12px; font-weight: 600; color: var(--text2); margin-bottom: 4px; }
   .tool-links { display: flex; flex-wrap: wrap; gap: 12px 16px; margin-top: 8px; }
   .tool-links a { font-size: 14px; font-weight: 600; color: var(--text); }
-  .tour { position: fixed; inset: 0; background: rgba(41,45,48,.4); z-index: 40; display: none; align-items: flex-end; justify-content: center; padding: 24px 16px; }
-  .tour.is-open { display: flex; }
+  .tour { position: fixed; right: 16px; bottom: 16px; left: auto; top: auto; z-index: 40; display: none; width: min(340px, calc(100% - 32px)); background: transparent; padding: 0; }
+  .tour.is-open { display: block; }
   .tour[hidden] { display: none !important; }
-  .tour-card { width: 100%; max-width: 560px; background: var(--bg2); border: 1px solid var(--card-border); border-radius: 18px; box-shadow: var(--shadow); padding: 22px 22px 18px; margin-bottom: 12px; }
-  .tour-card h2 { font-size: 28px; }
+  .tour-card { width: 100%; background: var(--bg2); border: 1px solid var(--card-border); border-radius: 16px; box-shadow: var(--shadow); padding: 14px 14px 12px; margin: 0; }
+  .tour-card h2 { font-size: 18px; margin-bottom: 6px; }
+  .tour-card .lede { font-size: 14px; margin-bottom: 8px; }
   .seat-block { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin: 8px 0; break-inside: avoid; }
   .seat-block.open { border-color: var(--accent); }
   .kicker-red { color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -475,16 +481,24 @@
     if (n == null || n === '' || isNaN(Number(n))) return '';
     return '$' + Math.round(Number(n)).toLocaleString('en-US');
   }
-  function parsePay(v) {
-    if (v == null) return null;
-    var s = String(v).trim().toLowerCase().replace(/[$,\s]/g, '');
-    if (!s) return null;
-    var mult = 1;
-    if (s.charAt(s.length - 1) === 'k') { mult = 1000; s = s.slice(0, -1); }
-    var n = Number(s);
-    if (isNaN(n) || n < 0) return null;
-    return Math.round(n * mult);
+  function readPay(v) {
+    if (v == null) return { value: null, warning: '' };
+    var raw = String(v).trim();
+    if (!raw) return { value: null, warning: '' };
+    var s = raw.toLowerCase().replace(/,/g, '').replace(/\s+/g, ' ').trim();
+    var num = s.match(/(\d+(?:\.\d+)?)/);
+    if (!num) return { value: null, warning: raw };
+    var n = Number(num[1]);
+    if (isNaN(n) || n < 0) return { value: null, warning: raw };
+    var hourly = /(?:\/|\bper\s+)(?:hr|hour|hours)\b/.test(s);
+    var yearly = /(?:\/|\bper\s+)(?:yr|year|annum)\b/.test(s);
+    var thousands = /\d\s*k\b/.test(s);
+    if (thousands) n = n * 1000;
+    if (hourly || (/\$/.test(raw) && n < 1000 && !yearly && !thousands)) return { value: Math.round(n * 2080), warning: '' };
+    if (yearly || thousands || n >= 1000) return { value: Math.round(n), warning: '' };
+    return { value: null, warning: raw };
   }
+  function parsePay(v) { return readPay(v).value; }
   function parsePct(v) {
     if (v == null || String(v).trim() === '') return 0;
     var n = Number(String(v).replace('%', '').trim());
@@ -615,7 +629,7 @@
     activities.forEach(function (act) { actIds[act.id] = true; });
     var selfInputs = (raw.selfInputs || []).filter(function (row) { return row && typeof row === 'object'; }).map(function (row) {
       var items = (row.items || []).filter(function (item) { return item && String(item.name || '').trim(); }).map(function (item) {
-        return { name: String(item.name || '').trim(), department: item.department || '', pct: parsePct(item.pct) };
+        return { name: String(item.name || '').trim(), department: item.department || '', pct: parsePct(item.pct), activityId: item.activityId && actIds[item.activityId] ? item.activityId : '' };
       });
       var matched = matchPerson(people, row.personName);
       return {
@@ -1386,7 +1400,7 @@
     clear(root);
     if (!a) return;
     root.appendChild(h('div', { class: 'narrow' },
-      h('div', { class: 'eyebrow', text: 'Step 4 · Person' }),
+      h('div', { class: 'eyebrow', text: 'Step 5 · Assess' }),
       h('h2', null, 'How is this person ', h('em', { text: 'actually doing?' })),
       h('p', { class: 'lede', text: 'This is for the structure team. Be specific. The one-pager can hide pay, the keep-or-replace call, and your private notes.' })
     ));
@@ -1463,8 +1477,9 @@
       p.performanceImport ? h('p', { class: 'hint', style: 'margin-top:6px', text: performanceHint(p) }) : null
     ));
     root.appendChild(h('div', { class: 'btn-row narrow' },
-      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('map'); } }, '← Activity map'),
-      h('button', { type: 'button', class: 'btn-primary', onclick: function () { show.keep = true; show('recs'); var node = document.getElementById('rec-' + p.id); if (node) node.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 'Recommendation for ' + personName(p) + ' →')
+      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('self'); } }, '← Self-input'),
+      h('button', { type: 'button', class: 'btn-primary', onclick: function () { show('analysis'); } }, 'Analysis →'),
+      h('button', { type: 'button', class: 'linkish', onclick: function () { show.keep = true; show('recs'); var node = document.getElementById('rec-' + p.id); if (node) node.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 'Recommendation for ' + personName(p))
     ));
   }
   function selectFrom(options, value, onchange) {
@@ -1502,7 +1517,7 @@
     if (!a) return;
     var f = findings(a);
     var pay = payReads(a);
-    root.appendChild(h('div', { class: 'eyebrow', text: 'Step 5 · Analysis' }));
+    root.appendChild(h('div', { class: 'eyebrow', text: 'Step 6 · Analysis' }));
     root.appendChild(h('h2', null, 'What the team is ', h('em', { text: 'telling you.' })));
     root.appendChild(h('div', { class: 'jump' },
       h('a', { href: '#overview', text: 'Overview' }),
@@ -1511,11 +1526,16 @@
       h('a', { href: '#gaps', text: 'Gaps' }),
       h('a', { href: '#pay', text: 'Pay and value' })
     ));
+    root.appendChild(h('p', { class: 'hint', text: 'A seat is the work one person is accountable for. Spread too thin means five or more activities, and none is 40% or more of the week. These percents are today, on the current map.' }));
     root.appendChild(overviewBlock(a, f));
     root.appendChild(matrixBlock(a, f));
     root.appendChild(overlapBlock(f));
     root.appendChild(gapsBlock(f));
     root.appendChild(payBlock(pay));
+    root.appendChild(h('div', { class: 'btn-row' },
+      h('button', { type: 'button', class: 'btn-secondary', onclick: function () { show('person'); } }, '← Assess'),
+      h('button', { type: 'button', class: 'btn-primary', onclick: function () { show('recs'); } }, 'Recommendations →')
+    ));
   }
   function overviewBlock(a, f) {
     var block = h('div', { class: 'card', id: 'overview' },
@@ -1647,7 +1667,7 @@
     clear(root);
     if (!a) return;
     root.appendChild(h('div', { class: 'narrow' },
-      h('div', { class: 'eyebrow', text: 'Step 6 · Recommendations' }),
+      h('div', { class: 'eyebrow', text: 'Step 7 · Recommendations' }),
       h('h2', null, 'What should the owner ', h('em', { text: 'do?' })),
       h('p', { class: 'lede', text: 'One call per person. The reasoning can be direct. Role adjustments and the action plan can go on the page you hand the employee, so write those in words you would say out loud.' })
     ));
@@ -1693,7 +1713,7 @@
     printIntent.personId = a.activePersonId;
     printIntent.all = false;
     root.appendChild(h('div', { class: 'narrow' },
-      h('div', { class: 'eyebrow', text: 'Step 7 · Export' }),
+      h('div', { class: 'eyebrow', text: 'Step 10 · Report' }),
       h('h2', null, 'Hand something ', h('em', { text: 'over.' })),
       h('p', { class: 'lede', text: 'The one-pager is for a role conversation or to give the employee. The owner summary is for the client who has to decide. Print uses your browser’s print dialog, so you can save a PDF.' })
     ));
@@ -1749,14 +1769,19 @@
     if (!p) { slot.appendChild(h('p', { class: 'hint', text: 'Add a person to preview a one-pager.' })); return; }
     slot.appendChild(renderOnePager(p, a, printIntent.hideInternal));
   }
-  function paperHeader(kicker, a) {
-    var src = document.getElementById('brandLogo').getAttribute('src');
-    var bits = [companyName(a), formatDate(a.assessmentDate), a.consultantName].filter(Boolean);
-    return h('div', {},
-      h('img', { class: 'paper-logo', alt: 'structure', src: src }),
-      h('div', { class: 'paper-kicker', style: 'margin-top:14px', text: kicker }),
-      h('p', { class: 'hint', text: bits.join(' · ') })
-    );
+  function paperHeader(kicker, a, client) {
+    var bits = [formatDate(a.assessmentDate), a.consultantName].filter(Boolean);
+    var head = h('div', {});
+    if (!client) {
+      var src = document.getElementById('brandLogo').getAttribute('src');
+      head.appendChild(h('img', { class: 'paper-logo', alt: 'structure', src: src }));
+      head.appendChild(h('div', { class: 'paper-kicker', style: 'margin-top:14px', text: kicker }));
+      head.appendChild(h('p', { class: 'hint', text: [companyName(a)].concat(bits).filter(Boolean).join(' · ') }));
+    } else {
+      head.appendChild(h('div', { class: 'paper-kicker', text: companyName(a) }));
+      head.appendChild(h('p', { class: 'hint', text: bits.join(' · ') }));
+    }
+    return head;
   }
   function blockText(title, text, empty) {
     return h('div', { class: 'avoid' }, h('h3', { text: title }), h('p', { text: String(text || '').trim() || empty }));
@@ -1768,7 +1793,7 @@
     var help = stat ? dutyLine(stat.items, 'helper') : '';
     var roleBits = [p.role, p.department].filter(Boolean).join(' · ');
     var paper = h('article', { class: 'paper' });
-    paper.appendChild(paperHeader('One-pager', a));
+    paper.appendChild(paperHeader('One-pager', a, hide));
     paper.appendChild(h('h2', { text: personName(p) }));
     paper.appendChild(h('p', { text: roleBits || 'Role not set' }));
     if (p.manager) paper.appendChild(h('p', { class: 'hint', text: 'Reports to ' + p.manager }));
@@ -1791,7 +1816,10 @@
       internal.appendChild(blockText('Consultant notes', p.notes, 'None.'));
       paper.appendChild(internal);
     }
-    paper.appendChild(h('div', { class: 'paper-foot' }, h('span', { text: 'Growth needs structure. We build it.' }), h('span', { text: 'structure' })));
+    paper.appendChild(h('div', { class: 'paper-foot' }, hide
+      ? h('span', { text: companyName(a) })
+      : h('span', { text: 'Growth needs structure. We build it.' })
+    , hide ? null : h('span', { text: 'structure' })));
     return paper;
   }
   function renderSummary(a) {
@@ -1826,7 +1854,9 @@
     f.pairs.forEach(function (pair) { found = true; paper.appendChild(h('p', { text: pair.a + ' and ' + pair.b + ' overlap on ' + pair.shared.join(', ') + '.' })); });
     f.noSeat.forEach(function (s) { found = true; paper.appendChild(h('p', { text: personName(s.person) + ' does not own a seat.' })); });
     if (f.side.length) { found = true; paper.appendChild(h('p', { text: 'Owned only as a sliver: ' + f.side.map(function (s) { return s.activity + ' (' + s.person + ', ' + s.pct + '%)'; }).join('; ') + '.' })); }
-    if (!found) paper.appendChild(h('p', { text: 'No structural flags.' }));
+    if (f.over.length) { found = true; paper.appendChild(h('p', { text: 'Over a full week today: ' + f.over.map(function (s) { return personName(s.person) + ' at ' + s.total + '%'; }).join(', ') + '.' })); }
+    if (f.thin.length) { found = true; paper.appendChild(h('p', { text: 'Spread too thin today: ' + f.thin.map(function (s) { return personName(s.person); }).join(', ') + '.' })); }
+    if (!found) paper.appendChild(h('p', { text: 'No structural flags on today\'s map.' }));
     paper.appendChild(h('h3', { text: 'Recommendations' }));
     if (!a.people.length) paper.appendChild(h('p', { text: 'No people on this assessment.' }));
     a.people.forEach(function (p) {
@@ -1866,10 +1896,12 @@
     else mount.appendChild(renderSummary(a));
   }
   function doPrint(title) {
+    printIntent.explicit = true;
     fillPrintMount();
     var prev = document.title;
     document.title = title || document.title;
     function done() {
+      printIntent.explicit = false;
       document.title = prev;
       window.removeEventListener('afterprint', done);
     }
@@ -2052,23 +2084,31 @@
     if (nameIdx >= 0) start = 1;
     else { nameIdx = 0; roleIdx = 1; deptIdx = 2; mgrIdx = 3; payIdx = 4; startIdx = 5; }
     var people = [];
+    var warnings = [];
     for (var i = start; i < rows.length; i++) {
+      var name = cellAt(rows[i], nameIdx);
+      var rawPay = payIdx >= 0 ? cellAt(rows[i], payIdx) : '';
+      var pay = readPay(rawPay);
+      if (pay.warning) warnings.push((name || 'Row ' + (i + 1)) + ': could not read pay "' + pay.warning + '". Use 55000, 55k, $55,000/yr, or 28/hr.');
       people.push({
-        name: cellAt(rows[i], nameIdx),
+        name: name,
         role: cellAt(rows[i], roleIdx),
         department: cellAt(rows[i], deptIdx),
         manager: cellAt(rows[i], mgrIdx),
-        pay: payIdx >= 0 ? parsePay(cellAt(rows[i], payIdx)) : null,
+        pay: pay.value,
         startDate: normalizeDate(cellAt(rows[i], startIdx))
       });
     }
-    return people;
+    return { people: people, warnings: warnings };
   }
   function parsePeopleText(text) {
     var trimmed = String(text || '').replace(/^\uFEFF/, '').trim();
-    if (!trimmed) return [];
+    if (!trimmed) return { people: [], warnings: [] };
     if (/[,\t;]/.test(trimmed)) return peopleFromRows(parseDelimited(trimmed));
-    return trimmed.split(/\r?\n/).map(function (line) { return { name: line.trim(), role: '', department: '', manager: '', pay: null, startDate: '' }; }).filter(function (p) { return p.name; });
+    return {
+      people: trimmed.split(/\r?\n/).map(function (line) { return { name: line.trim(), role: '', department: '', manager: '', pay: null, startDate: '' }; }).filter(function (p) { return p.name; }),
+      warnings: []
+    };
   }
   function addPeople(people) {
     var a = active();
@@ -2102,13 +2142,16 @@
     return { added: added, skipped: skipped, updated: updated };
   }
   function importPeopleText(text, clearPaste) {
-    var result = addPeople(parsePeopleText(text));
+    var parsed = parsePeopleText(text);
+    var result = addPeople(parsed.people);
+    result.warnings = parsed.warnings || [];
     renderPeople();
     persistNow();
     if (!result.added && !result.updated && !result.skipped) { setImportMsg('No names found. Put one person on each row, or download the template.'); return; }
     var msg = result.added ? 'Added ' + result.added + (result.added === 1 ? ' person.' : ' people.') : 'No new people.';
     if (result.updated) msg += ' Filled in blank details for ' + result.updated + (result.updated === 1 ? ' person already here.' : ' people already here.');
     if (result.skipped) msg += ' Left ' + result.skipped + ' unchanged.';
+    if (result.warnings.length) msg += ' ' + result.warnings.join(' ');
     if (clearPaste) { var box = document.getElementById('peoplePaste'); if (box) box.value = ''; }
     setImportMsg(msg);
   }
@@ -2138,10 +2181,13 @@
           var wb = XLSX.read(new Uint8Array(reader.result), { type: 'array' });
           var sheet = wb.Sheets[wb.SheetNames[0]];
           var rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '' });
-          var result = addPeople(peopleFromRows(rows));
+          var parsed = peopleFromRows(rows);
+          var result = addPeople(parsed.people);
           renderPeople();
           persistNow();
-          setImportMsg(result.added ? 'Added ' + result.added + ' from the spreadsheet.' : 'No new names in that spreadsheet.');
+          var msg = result.added ? 'Added ' + result.added + ' from the spreadsheet.' : 'No new names in that spreadsheet.';
+          if (parsed.warnings && parsed.warnings.length) msg += ' ' + parsed.warnings.join(' ');
+          setImportMsg(msg);
         }).catch(function () { setImportMsg('Could not read that Excel file. Save it as CSV and upload the CSV.'); });
       };
       reader.readAsArrayBuffer(file);
@@ -2442,7 +2488,32 @@
   function setFutureMsg(text) { var el = document.getElementById('futureMsg'); if (el) el.textContent = text || ''; }
   function setActionMsg(text) { var el = document.getElementById('actionMsg'); if (el) el.textContent = text || ''; }
   function setProgressMsg(text) { var el = document.getElementById('progressMsg'); if (el) el.textContent = text || ''; }
-  function emptySelfItem() { return { name: '', department: '', pct: 10 }; }
+  function emptySelfItem() { return { name: '', department: '', pct: 10, activityId: '', other: false }; }
+  function selfNameControl(item, activities) {
+    activities = activities || [];
+    if (!activities.length) return textInput(item.name, 'What you do', function (e) { item.name = e.target.value; item.activityId = ''; paintSelfTotal(); });
+    var wrap = h('div', {});
+    var sel = h('select', { 'aria-label': 'Activity from the map', onchange: function (e) {
+      var value = e.target.value;
+      if (value === 'other') { item.activityId = ''; item.other = true; if (!item.name) item.name = ''; }
+      else if (!value) { item.activityId = ''; item.other = false; item.name = ''; }
+      else {
+        item.other = false;
+        item.activityId = value;
+        var act = findById(activities, value);
+        if (act) { item.name = act.name || ''; item.department = act.department || ''; }
+      }
+      renderSelf();
+    } });
+    sel.appendChild(h('option', { value: '', text: 'Choose an activity' }));
+    activities.forEach(function (act) {
+      sel.appendChild(h('option', { value: act.id, selected: item.activityId === act.id ? 'selected' : false, text: act.name || 'Untitled' }));
+    });
+    sel.appendChild(h('option', { value: 'other', selected: item.other ? 'selected' : false, text: 'Other' }));
+    wrap.appendChild(sel);
+    if (item.other) wrap.appendChild(textInput(item.name, 'Name the other activity', function (e) { item.name = e.target.value; item.activityId = ''; item.other = true; paintSelfTotal(); }));
+    return wrap;
+  }
   function startSelfDraft(person) {
     var a = active();
     selfDraft = {
@@ -2461,7 +2532,7 @@
       personName: String(draft.personName || '').trim(),
       role: String(draft.role || '').trim(),
       items: (draft.items || []).filter(function (item) { return String(item.name || '').trim(); }).map(function (item) {
-        return { name: String(item.name).trim(), department: item.department || '', pct: parsePct(item.pct) };
+        return { name: String(item.name).trim(), department: item.department || '', pct: parsePct(item.pct), activityId: item.activityId || '' };
       })
     };
   }
@@ -2485,7 +2556,7 @@
         dept.appendChild(h('option', { value: name, selected: item.department === name ? 'selected' : false, text: name }));
       });
       box.appendChild(h('div', { class: 'assign' },
-        textInput(item.name, 'What you do', function (e) { item.name = e.target.value; paintSelfTotal(); }),
+        selfNameControl(item, active() ? active().activities : []),
         dept,
         h('div', { class: 'pct-wrap' },
           h('input', { type: 'number', min: '0', max: '100', value: String(item.pct), 'aria-label': 'Percent of your week', oninput: function (e) { item.pct = parsePct(e.target.value); paintSelfTotal(); } }),
@@ -2558,7 +2629,7 @@
       (logo ? '<img class="logo" alt="structure" src="' + logo + '">' : '<strong>structure</strong>') +
       '<p class="hint">For ' + escHtml(seed.company || 'your company') + '</p>' +
       '<h1>What you <em>actually do.</em></h1>' +
-      '<p class="hint">List the work in a normal week and a rough percent of your time. The lines do not have to add up to 100. Download the file when you are done. This page does not send it anywhere.</p>' +
+      '<p class="hint">Pick each activity from the company list when you can. Choose Other only if it is not listed. A rough percent is enough. Download the JSON file when you are done. This page does not send it anywhere.</p>' +
       '<div class="card"><label>Your name</label><input id="name" value="' + escHtml(seed.name || '') + '">' +
       '<label>Your role</label><input id="role" value="' + escHtml(seed.role || '') + '">' +
       '<label>Company</label><input id="company" value="' + escHtml(seed.company || '') + '">' +
@@ -2566,21 +2637,27 @@
       '<p class="hint" id="total"></p><button class="primary" type="button" id="save">Download my list</button><p class="hint" id="msg"></p></div>' +
       '<p class="hint">Growth needs structure. We build it.</p></main><script>' +
       'var DEPTS=' + JSON.stringify(DEPTS) + ';' +
-      'var items=[{name:"",department:"",pct:10},{name:"",department:"",pct:10},{name:"",department:"",pct:10}];' +
+      'var ACTS=' + JSON.stringify((seed.activities || []).map(function (act) { return { id: act.id, name: act.name || 'Untitled', department: act.department || '' }; })) + ';' +
+      'var items=[{name:"",department:"",pct:10,activityId:""},{name:"",department:"",pct:10,activityId:""},{name:"",department:"",pct:10,activityId:""}];' +
       'function el(id){return document.getElementById(id);}' +
       'function row(item,i){var d=document.createElement("div");d.className="row";' +
-      'var name=document.createElement("input");name.placeholder="What you do";name.value=item.name;name.oninput=function(){item.name=name.value;total();};' +
+      'var name; if(!ACTS.length){name=document.createElement("input");name.placeholder="What you do";name.value=item.name||"";name.oninput=function(){item.name=name.value;item.activityId="";total();};}' +
+      'else {name=document.createElement("select");var blank=document.createElement("option");blank.value="";blank.textContent="Choose an activity";name.appendChild(blank);' +
+      'ACTS.forEach(function(act){var opt=document.createElement("option");opt.value=act.id;opt.textContent=act.name;if(act.id===item.activityId)opt.selected=true;name.appendChild(opt);});' +
+      'var other=document.createElement("option");other.value="other";other.textContent="Other";if(item.other||(!item.activityId&&item.name))other.selected=true;name.appendChild(other);' +
+      'name.onchange=function(){if(name.value==="other"){item.activityId="";item.other=true;}else{item.other=false;item.activityId=name.value;var hit=null;ACTS.forEach(function(act){if(act.id===name.value)hit=act;});if(hit){item.name=hit.name;item.department=hit.department||"";}else item.name="";}draw();};}' +
       'var dept=document.createElement("select");var o=document.createElement("option");o.value="";o.textContent="Department";dept.appendChild(o);' +
       'DEPTS.forEach(function(n){var opt=document.createElement("option");opt.value=n;opt.textContent=n;if(n===item.department)opt.selected=true;dept.appendChild(opt);});' +
       'dept.onchange=function(){item.department=dept.value;};' +
       'var pct=document.createElement("input");pct.type="number";pct.min="0";pct.max="100";pct.value=item.pct;pct.oninput=function(){item.pct=pct.value;total();};' +
       'var x=document.createElement("button");x.type="button";x.className="x";x.textContent="×";x.onclick=function(){items.splice(i,1);draw();};' +
-      'd.appendChild(name);d.appendChild(dept);d.appendChild(pct);d.appendChild(x);return d;}' +
+      'd.appendChild(name);if(ACTS.length&&name.value==="other"){var custom=document.createElement("input");custom.placeholder="Name the other activity";custom.value=item.name||"";custom.oninput=function(){item.name=custom.value;item.activityId="";total();};d.appendChild(custom);}' +
+      'd.appendChild(dept);d.appendChild(pct);d.appendChild(x);return d;}' +
       'function draw(){var host=el("rows");host.innerHTML="";items.forEach(function(item,i){host.appendChild(row(item,i));});total();}' +
       'function total(){var n=0;items.forEach(function(item){if(String(item.name||"").trim())n+=Math.max(0,Math.min(100,Math.round(Number(item.pct)||0)));});' +
       'el("total").textContent=n?(n>100?"That adds up to "+n+"% of a week. Lower a few lines.":"About "+n+"% of the week is listed."):"No time entered yet.";}' +
       'el("add").onclick=function(){items.push({name:"",department:"",pct:10});draw();};' +
-      'el("save").onclick=function(){var named=items.filter(function(item){return String(item.name||"").trim();}).map(function(item){return{name:String(item.name).trim(),department:item.department||"",pct:Math.max(0,Math.min(100,Math.round(Number(item.pct)||0)))};});' +
+      'el("save").onclick=function(){var named=items.filter(function(item){return String(item.name||"").trim();}).map(function(item){return{name:String(item.name).trim(),department:item.department||"",pct:Math.max(0,Math.min(100,Math.round(Number(item.pct)||0))),activityId:item.activityId||""};});' +
       'var person=el("name").value.trim();if(!person){el("msg").textContent="Add your name first.";return;}if(!named.length){el("msg").textContent="Add at least one thing you do.";return;}' +
       'var payload={app:"structure-team-assessment-self",version:1,exportedAt:new Date().toISOString(),companyName:el("company").value.trim(),personName:person,role:el("role").value.trim(),items:named};' +
       'var blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});var link=document.createElement("a");link.href=URL.createObjectURL(blob);' +
@@ -2594,7 +2671,8 @@
     var html = buildSelfHtml({
       company: a ? companyName(a) : '',
       name: person ? person.name : '',
-      role: person ? person.role : ''
+      role: person ? person.role : '',
+      activities: a ? a.activities : []
     });
     downloadBlob(html, slug((person && person.name) || 'self-input') + '-self-input.html', 'text/html;charset=utf-8');
     setSelfMsg('Downloaded a page for ' + (person ? personName(person) : 'someone') + '. They fill it in and download a small JSON file.');
@@ -2612,7 +2690,8 @@
       var name = String(raw.personName || raw.name || '').trim();
       if (!name) return;
       var items = (raw.items || []).filter(function (item) { return item && String(item.name || '').trim(); }).map(function (item) {
-        return { name: String(item.name).trim(), department: item.department || '', pct: parsePct(item.pct) };
+        var act = item.activityId ? findById(a.activities, item.activityId) : null;
+        return { name: act ? (act.name || item.name) : String(item.name).trim(), department: (act && act.department) || item.department || '', pct: parsePct(item.pct), activityId: act ? act.id : '' };
       });
       var person = matchPerson(a.people, name);
       var existing = null;
@@ -2648,7 +2727,11 @@
         selfDraft = null;
         renderSelf();
         setSelfMsg(result.message);
-      } catch (e) { setSelfMsg('That file is not a self-input list.'); }
+      } catch (e) {
+        var raw = String(reader.result || '');
+        if (raw.indexOf('<html') >= 0 || raw.indexOf('<!DOCTYPE') >= 0) setSelfMsg('That is the page they fill in, not their list. Ask them to open it and download the JSON, then import that file.');
+        else setSelfMsg('That file is not a self-input list.');
+      }
     };
     reader.readAsText(file);
   }
@@ -2665,15 +2748,20 @@
     var stat = null;
     derive(a).people.forEach(function (s) { if (s.person.id === person.id) stat = s; });
     var manager = {};
-    ((stat && stat.items) || []).forEach(function (item) {
+    function matchKey(item) {
+      if (item.activityId && findById(a.activities, item.activityId)) return 'id:' + item.activityId;
       var key = normKey(item.name);
+      return key ? 'name:' + key : '';
+    }
+    ((stat && stat.items) || []).forEach(function (item) {
+      var key = matchKey(item);
       if (!key) return;
       if (!manager[key]) manager[key] = { name: item.name, pct: 0 };
       manager[key].pct += Number(item.pct) || 0;
     });
     var selfMap = {};
     (selfRow.items || []).forEach(function (item) {
-      var key = normKey(item.name);
+      var key = matchKey(item);
       if (!key) return;
       if (!selfMap[key]) selfMap[key] = { name: item.name, pct: 0 };
       selfMap[key].pct += Number(item.pct) || 0;
@@ -2720,7 +2808,7 @@
     }
     var a = active();
     if (!a) return;
-    root.appendChild(h('div', { class: 'eyebrow', text: 'Self-input' }));
+    root.appendChild(h('div', { class: 'eyebrow', text: 'Step 4 · Self-input' }));
     root.appendChild(h('h2', null, 'What they say they ', h('em', { text: 'do.' })));
     root.appendChild(h('p', { class: 'lede', text: 'Each person lists their work and a rough percent of the week, then downloads a small file. Import it here. A big gap is ' + GAP_POINTS + ' points or more. Names have to match the roster.' }));
     if (!a.people.length) {
@@ -2747,7 +2835,7 @@
     }
     root.appendChild(h('div', { class: 'card' },
       h('h3', { text: 'Import a self-input file' }),
-      h('p', { class: 'hint', text: 'Open the JSON they downloaded. You can import more than one. A second file for the same name replaces the first.' }),
+      h('p', { class: 'hint', text: 'They open the page you downloaded, then use Download my list. That file is JSON. Open that JSON here. A second file for the same name replaces the first.' }),
       h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'btn-secondary', onclick: function () { document.getElementById('selfFile').click(); } }, 'Open a self-input file')),
       h('input', { class: 'file-input', type: 'file', id: 'selfFile', accept: 'application/json,.json', onchange: onSelfFile }),
       h('p', { class: 'msg', id: 'selfMsg' })
@@ -3045,16 +3133,18 @@
     setFutureMsg('Started from today’s map. Activities with more than one owner, or none, are still unassigned.');
     scheduleSave();
   }
-  function futureChip(a, act) {
-    var move = moveFor(a, act);
+  function futureChip(a, act, onSeatId) {
+    var move = moveFor(a, act.id);
+    var current = (move && move.seatId) || onSeatId || '';
     var pct = move ? move.pct : defaultPct(act);
     var sel = h('select', { 'aria-label': 'Future seat for ' + (act.name || 'activity'), onchange: function (e) { assignFuture(act.id, e.target.value); } },
-      h('option', { value: '', selected: !move ? 'selected' : false, text: 'Unassigned' })
+      h('option', { value: '', text: 'Unassigned' })
     );
     (a.future.seats || []).forEach(function (seat) {
       var open = !seat.personId;
-      sel.appendChild(h('option', { value: seat.id, selected: move && move.seatId === seat.id ? 'selected' : false, text: seat.title + (open ? ' · open' : '') }));
+      sel.appendChild(h('option', { value: seat.id, text: (seat.title || 'Seat') + (open ? ' (open)' : '') }));
     });
+    sel.value = current;
     return h('div', {
       class: 'chip', draggable: 'true', 'data-act': act.id,
       ondragstart: function (e) {
@@ -3095,7 +3185,7 @@
       var owned = s.items.filter(function (item) { return item.role === 'owner'; });
       before.appendChild(h('div', { class: 'finding' },
         h('strong', { text: personName(s.person) + (s.person.role ? ' · ' + s.person.role : '') }),
-        h('p', { class: 'hint', text: (owned.length ? owned.map(function (item) { return item.name + (item.pct ? ' ' + item.pct + '%' : ''); }).join(', ') : 'Owns nothing yet') + ' · ' + s.total + '% of the week' })
+        h('p', { class: 'hint', text: (owned.length ? owned.map(function (item) { return item.name + (item.pct ? ' ' + item.pct + '%' : ''); }).join(', ') : 'Owns nothing yet') + ' · ' + s.total + '% of the week today' })
       ));
     });
     var after = h('div', { class: 'org-col' }, h('h3', { text: 'Next' }));
@@ -3104,7 +3194,7 @@
       var who = row.open ? 'Open seat' : personName(row.person);
       after.appendChild(h('div', { class: 'finding' },
         h('strong', { text: row.title + ' · ' + who }),
-        h('p', { class: row.over ? 'gap-big' : 'hint', text: (row.items.length ? row.items.map(function (item) { return item.name + ' ' + item.pct + '%'; }).join(', ') : 'No work on this seat yet') + ' · ' + row.total + '% of the week' + (row.over ? ' · over a full week' : '') }),
+        h('p', { class: row.over ? 'gap-big' : 'hint', text: (row.items.length ? row.items.map(function (item) { return item.name + ' ' + item.pct + '%'; }).join(', ') : 'No work on this seat yet') + ' · ' + row.total + '% of the week after the moves' + (row.over ? ' · over a full week' : '') }),
         row.open ? toolLinks() : null
       ));
     });
@@ -3117,9 +3207,9 @@
     var a = active();
     clear(root);
     if (!a) return;
-    root.appendChild(h('div', { class: 'eyebrow', text: 'Future org' }));
+    root.appendChild(h('div', { class: 'eyebrow', text: 'Step 8 · Future org' }));
     root.appendChild(h('h2', null, 'Who should own it ', h('em', { text: 'next?' })));
-    root.appendChild(h('p', { class: 'lede', text: 'Drag an activity onto a seat, or choose the seat on the line. Add a seat you still have to hire. The percent is that seat’s share of a week.' }));
+    root.appendChild(h('p', { class: 'lede', text: 'A seat is the work one person is accountable for. Today is the current map. Next is after you move work. Drag an activity onto a seat, or choose the seat on the line.' }));
     if (!a.activities.length) {
       root.appendChild(h('div', { class: 'empty' },
         h('h3', { text: 'The activity map is empty' }),
@@ -3200,7 +3290,7 @@
         col.appendChild(h('p', { class: 'hint', text: 'Open seat. Copy the role list into the other tools. This page does not send it.' }));
         col.appendChild(toolLinks());
       }
-      a.activities.forEach(function (act) { if (placedActs[act.id] === seat.id) col.appendChild(futureChip(a, act)); });
+      a.activities.forEach(function (act) { if (placedActs[act.id] === seat.id) col.appendChild(futureChip(a, act, seat.id)); });
       bindDrop(col, seat.id);
       seatWrap.appendChild(col);
     });
@@ -3229,7 +3319,7 @@
       exportedAt: new Date().toISOString(),
       companyName: companyName(a),
       seats: snap.seats.filter(function (row) { return row.open; }).map(function (row) {
-        return { title: row.title, open: true, loadPct: row.total, activities: row.items.map(function (item) { return { name: item.name, pct: item.pct }; }) };
+        return { title: row.title, open: true, weekPercent: row.total, activities: row.items.map(function (item) { return { name: item.name, pct: item.pct }; }) };
       })
     };
     downloadBlob(JSON.stringify(payload, null, 2), slug(a.companyName) + '-open-seats.json', 'application/json');
@@ -3238,7 +3328,45 @@
   function firstSentence(text) {
     var s = String(text || '').trim();
     if (!s) return '';
-    return s.split('. ')[0].replace(/\.$/, '');
+    var cut = s.search(/[.!?](\s|$)/);
+    if (cut < 0) return s.replace(/[.!?]+$/, '');
+    return s.slice(0, cut).trim();
+  }
+  function restAfterFirst(text) {
+    var s = String(text || '').trim();
+    var first = firstSentence(s);
+    if (!first || s.indexOf(first) !== 0) return s;
+    return s.slice(first.length).replace(/^[.!?\s]+/, '').trim();
+  }
+  function clientCopyForPerson(p) {
+    var adjust = String(p.roleAdjustments || '').trim();
+    var plan = String(p.actionPlan || '').trim();
+    var lead = firstSentence(adjust) || firstSentence(plan) || 'Next step';
+    var notes = [];
+    function extra(text) {
+      if (!text) return;
+      var rest = firstSentence(text) === lead ? restAfterFirst(text) : text;
+      if (rest && rest !== lead) notes.push(rest);
+    }
+    extra(adjust);
+    extra(plan);
+    var detail = notes.join(' ');
+    if (detail && !/[.!?]$/.test(detail)) detail += '.';
+    return { title: personName(p) + ': ' + lead, detail: detail };
+  }
+  function actionHorizon(item, person) {
+    if (item.source === 'gap' || item.source === 'overload') return 30;
+    if (item.source === 'overlap') return 60;
+    var rec = person && person.recommendation;
+    if (rec === 'coach') return 30;
+    if (rec === 'reassign') return 60;
+    return 90;
+  }
+  function actionOwnerRole(item, person) {
+    var rec = person && person.recommendation;
+    if (item.source === 'recommendation' && (rec === 'reassign' || rec === 'replace')) return 'consultant';
+    if (item.key && item.key.indexOf('seat:') === 0) return 'consultant';
+    return 'client';
   }
   function suggestActions(a) {
     var f = findings(a);
@@ -3265,14 +3393,18 @@
     a.people.forEach(function (p) {
       if (!p.recommendation) return;
       var verb = p.recommendation === 'keep' ? 'Keep ' + personName(p) + ' and do the next step' : p.recommendation === 'coach' ? 'Coach ' + personName(p) : p.recommendation === 'reassign' ? 'Change the seat for ' + personName(p) : 'Decide who should hold ' + (p.role || personName(p) + '’s seat');
+      var client = clientCopyForPerson(p);
+      var role = actionOwnerRole({ source: 'recommendation', key: 'rec:' + p.id }, p);
       items.push({
         key: 'rec:' + p.id,
         source: 'recommendation',
         title: verb,
-        detail: [p.reasoning, p.actionPlan].filter(function (s) { return String(s || '').trim(); }).join(' '),
-        clientTitle: firstSentence(p.roleAdjustments) || ('Next step for ' + personName(p)),
-        clientDetail: [p.roleAdjustments, p.actionPlan].filter(function (s) { return String(s || '').trim(); }).join(' '),
-        owner: p.manager || a.consultantName || ''
+        detail: String(p.actionPlan || '').trim(),
+        clientTitle: client.title,
+        clientDetail: client.detail,
+        ownerRole: role,
+        owner: role === 'consultant' ? (a.consultantName || 'Consultant') : 'Client',
+        dueDays: actionHorizon({ source: 'recommendation' }, p)
       });
     });
     futureSnapshot(a).seats.forEach(function (row) {
@@ -3280,6 +3412,8 @@
       items.push({ key: 'seat:' + row.seat.id, source: 'gap', title: 'Fill the open seat: ' + row.title, detail: row.items.length ? 'Work waiting: ' + row.items.map(function (item) { return item.name + ' ' + item.pct + '%'; }).join(', ') + '.' : 'The seat has no activities yet.', clientTitle: 'Hire for ' + row.title, clientDetail: row.items.length ? row.items.map(function (item) { return item.name + ' (' + item.pct + '% of the week)'; }).join(', ') : '', owner: a.consultantName || '' });
     });
     return items.map(function (item) {
+      var role = item.ownerRole || actionOwnerRole(item, null);
+      var days = item.dueDays || actionHorizon(item, null);
       return {
         id: uid('do'),
         key: item.key,
@@ -3288,8 +3422,9 @@
         detail: item.detail || '',
         clientTitle: item.clientTitle || '',
         clientDetail: item.clientDetail || '',
-        owner: item.owner || '',
-        dueDate: '',
+        ownerRole: role,
+        owner: item.owner || (role === 'consultant' ? (a.consultantName || 'Consultant') : 'Client'),
+        dueDate: addDays(todayISO(), days),
         status: 'open'
       };
     });
@@ -3309,6 +3444,9 @@
         prev.clientTitle = item.clientTitle;
         prev.clientDetail = item.clientDetail;
         prev.source = item.source;
+        if (!prev.ownerRole) prev.ownerRole = item.ownerRole || 'client';
+        if (!prev.dueDate) prev.dueDate = item.dueDate;
+        if (!String(prev.owner || '').trim()) prev.owner = item.owner;
         return;
       }
       a.actions.push(item);
@@ -3341,7 +3479,7 @@
     var a = active();
     clear(root);
     if (!a) return;
-    root.appendChild(h('div', { class: 'eyebrow', text: 'Action plan' }));
+    root.appendChild(h('div', { class: 'eyebrow', text: 'Step 9 · Action plan' }));
     root.appendChild(h('h2', null, 'What happens ', h('em', { text: 'next.' })));
     root.appendChild(h('p', { class: 'lede', text: 'Build the list from the gaps, the overlaps, the overloads, and the recommendations. Give each line an owner, a date, and a status. Set the day you will look again.' }));
     root.appendChild(h('div', { class: 'card' },
@@ -3365,7 +3503,7 @@
     root.appendChild(h('div', { class: 'btn-row' },
       h('button', { type: 'button', class: 'btn-primary', onclick: buildActions }, 'Build from this assessment'),
       h('button', { type: 'button', class: 'btn-secondary', onclick: function () {
-        a.actions.push({ id: uid('do'), key: '', source: 'manual', title: '', detail: '', clientTitle: '', clientDetail: '', owner: a.consultantName || '', dueDate: '', status: 'open' });
+        a.actions.push({ id: uid('do'), key: '', source: 'manual', title: '', detail: '', clientTitle: '', clientDetail: '', ownerRole: 'client', owner: 'Client', dueDate: addDays(todayISO(), 30), status: 'open' });
         touch(a); renderActions(); scheduleSave();
       } }, 'Add your own'),
       h('button', { type: 'button', class: 'btn-secondary', onclick: pruneActions }, 'Remove fixed items')
@@ -3384,7 +3522,18 @@
           h('input', { type: 'text', value: item.title, 'aria-label': 'Action', placeholder: 'What will be done', oninput: function (e) { item.title = e.target.value; touch(a); scheduleSave(); } }),
           h('textarea', { style: 'margin-top:6px;min-height:60px', text: item.detail, placeholder: 'The detail, for the working list.', oninput: function (e) { item.detail = e.target.value; touch(a); scheduleSave(); } })
         ),
-        field('Owner', textInput(item.owner, 'Who owns this', function (e) { item.owner = e.target.value; touch(a); scheduleSave(); })),
+        field('Who does this', (function () {
+          var sel = h('select', { 'aria-label': 'Who does this', onchange: function (e) {
+            item.ownerRole = e.target.value;
+            item.owner = e.target.value === 'consultant' ? (a.consultantName || 'Consultant') : 'Client';
+            touch(a); scheduleSave(); renderActions();
+          } });
+          var role = item.ownerRole || (String(item.owner || '') === (a.consultantName || 'Consultant') ? 'consultant' : 'client');
+          [['client', 'Client'], ['consultant', 'Consultant']].forEach(function (opt) {
+            sel.appendChild(h('option', { value: opt[0], selected: role === opt[0] ? 'selected' : false, text: opt[1] }));
+          });
+          return sel;
+        })()),
         field('Due', h('input', { type: 'date', value: /^\d{4}-\d{2}-\d{2}$/.test(item.dueDate) ? item.dueDate : '', oninput: function (e) { item.dueDate = e.target.value; touch(a); scheduleSave(); } })),
         field('Status', (function () {
           var sel = h('select', { 'aria-label': 'Status', onchange: function (e) { item.status = e.target.value; touch(a); scheduleSave(); } });
@@ -3415,16 +3564,22 @@
   function exportActionsCsv() {
     var a = active();
     if (!a) return;
+    var rows = a.actions.filter(function (item) { return String(item.clientTitle || item.title || '').trim(); });
+    if (!rows.length) {
+      setActionMsg('Nothing to download yet. Build the list, or add a line with a title.');
+      return;
+    }
     var lines = [['Name', 'Notes', 'Assignee', 'Due Date', 'Section', 'Status'].map(csvCell).join(',')];
     if (a.reassessDate) {
-      lines.push(['Reassess the team', 'Check the changes from this assessment' + (a.reassessHorizon ? ' (' + a.reassessHorizon + ' days).' : '.'), a.consultantName || '', a.reassessDate, 'Reassessment', 'Not started'].map(csvCell).join(','));
+      lines.push(['Reassess the team', 'Check the changes from this assessment' + (a.reassessHorizon ? ' (' + a.reassessHorizon + ' days).' : '.'), 'Consultant', a.reassessDate, 'Reassessment', 'Not started'].map(csvCell).join(','));
     }
-    a.actions.forEach(function (item) {
-      if (!String(item.title || '').trim()) return;
-      lines.push([item.title, item.detail || '', item.owner || '', item.dueDate || '', sourceLabel(item.source), statusLabel(item.status)].map(csvCell).join(','));
+    rows.forEach(function (item) {
+      var title = item.clientTitle || item.title;
+      var notes = item.source === 'recommendation' ? (item.clientDetail || '') : (item.clientDetail || item.detail || '');
+      lines.push([title, notes, item.owner || '', item.dueDate || '', sourceLabel(item.source), statusLabel(item.status)].map(csvCell).join(','));
     });
     downloadBlob('\uFEFF' + lines.join('\r\n') + '\r\n', slug(a.companyName) + '-action-plan.csv', 'text/csv;charset=utf-8');
-    setActionMsg('Downloaded a CSV. The columns are Name, Notes, Assignee, Due Date, Section, and Status.');
+    setActionMsg('Downloaded a CSV. The columns are Name, Notes, Assignee, Due Date, Section, and Status. The internal reason stays off this file.');
   }
   function progressCard(a) {
     var card = h('div', { class: 'card' },
@@ -3532,10 +3687,15 @@
     rows.forEach(function (item) {
       var title = item.title;
       var detail = item.detail || '';
-      if (clientSafe && item.source === 'recommendation') {
-        if (!item.clientTitle && !item.clientDetail) return;
-        title = item.clientTitle || 'Next step';
-        detail = item.clientDetail || '';
+      if (clientSafe) {
+        if (item.source === 'recommendation') {
+          title = item.clientTitle || item.title;
+          detail = item.clientDetail || '';
+        } else {
+          title = item.clientTitle || item.title;
+          detail = item.clientDetail || item.detail || '';
+        }
+        if (detail && title && detail.indexOf(title) === 0) detail = detail.slice(title.length).replace(/^[:.\s]+/, '');
       }
       wrap.appendChild(h('div', { class: 'avoid' },
         h('p', {}, h('strong', { text: title })),
@@ -3559,7 +3719,7 @@
     var paper = h('article', { class: 'paper' });
     var snap = futureSnapshot(a);
     var open = snap.seats.filter(function (row) { return row.open; });
-    paper.appendChild(paperHeader('Open seats', a));
+    paper.appendChild(paperHeader('Open seats', a, true));
     paper.appendChild(h('h2', { text: 'Roles to fill' }));
     paper.appendChild(h('p', { text: 'Each seat lists the work it would own and a rough percent of the week. Use it as the start of a job description.' }));
     if (!open.length) paper.appendChild(h('p', { text: 'No open seats on the future org.' }));
@@ -3575,30 +3735,30 @@
       block.appendChild(h('p', { class: 'hint', text: 'Hiring: ' + HIRING_URL }));
       paper.appendChild(block);
     });
-    paper.appendChild(h('div', { class: 'paper-foot' }, h('span', { text: 'Growth needs structure. We build it.' }), h('span', { text: 'structure' })));
+    paper.appendChild(h('div', { class: 'paper-foot' }, h('span', { text: companyName(a) })));
     return paper;
   }
   function renderClientReport(a) {
     var f = findings(a);
     var snap = futureSnapshot(a);
     var paper = h('article', { class: 'paper' });
-    paper.appendChild(paperHeader('Owner report', a));
+    paper.appendChild(paperHeader('Owner report', a, true));
     paper.appendChild(h('h2', { text: companyName(a) }));
-    paper.appendChild(h('p', { text: 'How the work is organized today, the seats to build next, and the actions that follow. Prepared for the owner.' }));
-    paper.appendChild(h('h3', { text: 'Where the work is stuck' }));
+    paper.appendChild(h('p', { text: 'How the work is organized today, the seats to build next, and the actions that follow. Prepared for the owner. Percents in the first section are today. Percents on the future seats are after the moves.' }));
+    paper.appendChild(h('h3', { text: 'Where the work is stuck today' }));
     var any = false;
-    if (f.gaps.length) { any = true; paper.appendChild(h('p', { text: 'No owner: ' + f.gaps.map(function (row) { return row.activity.name || 'Untitled'; }).join(', ') + '.' })); }
-    if (f.many.length) { any = true; paper.appendChild(h('p', { text: 'More than one owner: ' + f.many.map(function (row) { return row.activity.name || 'Untitled'; }).join(', ') + '.' })); }
-    if (f.over.length) { any = true; paper.appendChild(h('p', { text: 'Over a full week: ' + f.over.map(function (s) { return personName(s.person) + ' at ' + s.total + '%'; }).join(', ') + '.' })); }
-    if (f.thin.length) { any = true; paper.appendChild(h('p', { text: 'Spread too thin: ' + f.thin.map(function (s) { return personName(s.person); }).join(', ') + '.' })); }
-    if (!any) paper.appendChild(h('p', { text: 'Every activity has one owner, and nobody is over a full week.' }));
-    paper.appendChild(h('h3', { text: 'The organization you are building' }));
+    if (f.gaps.length) { any = true; paper.appendChild(h('p', { text: 'No owner today: ' + f.gaps.map(function (row) { return row.activity.name || 'Untitled'; }).join(', ') + '.' })); }
+    if (f.many.length) { any = true; paper.appendChild(h('p', { text: 'More than one owner today: ' + f.many.map(function (row) { return row.activity.name || 'Untitled'; }).join(', ') + '.' })); }
+    if (f.over.length) { any = true; paper.appendChild(h('p', { text: 'Over a full week today: ' + f.over.map(function (s) { return personName(s.person) + ' at ' + s.total + '%'; }).join(', ') + '.' })); }
+    if (f.thin.length) { any = true; paper.appendChild(h('p', { text: 'Spread too thin today (five or more activities, none at 40% or more): ' + f.thin.map(function (s) { return personName(s.person); }).join(', ') + '.' })); }
+    if (!any) paper.appendChild(h('p', { text: 'Today, every activity has one owner, and nobody is over a full week.' }));
+    paper.appendChild(h('h3', { text: 'The organization after these moves' }));
     if (!snap.seats.length) paper.appendChild(h('p', { text: 'The future seats have not been drawn yet.' }));
     snap.seats.forEach(function (row) {
       var block = h('div', { class: 'seat-block' + (row.open ? ' open' : '') },
         row.open ? h('div', { class: 'kicker-red', text: 'Open seat' }) : h('div', { class: 'paper-kicker', text: 'Seat' }),
         h('h3', { text: row.title }),
-        h('p', { text: (row.open ? 'Nobody in this seat yet.' : personName(row.person)) + (row.total ? ' · ' + row.total + '% of the week.' : '') })
+        h('p', { text: (row.open ? 'Nobody in this seat yet.' : personName(row.person)) + (row.total ? ' · ' + row.total + '% of the week after the moves.' : ' · no time assigned on this future seat.') })
       );
       if (row.items.length) block.appendChild(h('p', { text: row.items.map(function (item) { return item.name + ' (' + item.pct + '%)'; }).join(', ') }));
       else block.appendChild(h('p', { class: 'hint', text: 'No activities assigned yet.' }));
@@ -3612,7 +3772,7 @@
     paper.appendChild(h('h3', { text: 'Action plan' }));
     if (a.reassessDate) paper.appendChild(h('p', { text: 'Reassess on ' + formatDate(a.reassessDate) + (a.reassessHorizon ? ', ' + a.reassessHorizon + ' days from when that date was set.' : '.') }));
     paper.appendChild(paperActions(a, true));
-    paper.appendChild(h('div', { class: 'paper-foot' }, h('span', { text: 'Growth needs structure. We build it.' }), h('span', { text: 'structure' })));
+    paper.appendChild(h('div', { class: 'paper-foot' }, h('span', { text: companyName(a) })));
     return paper;
   }
   function tourRoot() { return document.getElementById('tour'); }
@@ -3645,7 +3805,7 @@
     root.removeAttribute('inert');
     clear(root);
     var step = TOUR[tourStep];
-    root.appendChild(h('div', { class: 'tour-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tourTitle' },
+    root.appendChild(h('div', { class: 'tour-card', role: 'dialog', 'aria-labelledby': 'tourTitle' },
       h('div', { class: 'eyebrow', text: 'A short look · ' + (tourStep + 1) + ' of ' + TOUR.length }),
       h('h2', { id: 'tourTitle', text: step[0] }),
       h('p', { class: 'lede', text: step[1] }),
@@ -3685,7 +3845,7 @@
   window.addEventListener('beforeprint', function () {
     if (!active()) return;
     var onExport = document.getElementById('view-export').classList.contains('active');
-    if (!onExport) { printIntent.kind = 'summary'; printIntent.all = false; }
+    if (!printIntent.explicit && !onExport) { printIntent.kind = 'summary'; printIntent.all = false; }
     fillPrintMount();
   });
   window.addEventListener('pagehide', function () { if (!loading) persistNow(); });
