@@ -9,7 +9,7 @@ These pages are for the team. They are separate from the client-facing owner too
 | Tool | File | What it is for |
 | --- | --- | --- |
 | The Team Assessment | [`team-assessment-tool.html`](team-assessment-tool.html) | Assessing a client’s people. It holds the activity map, self-input, the future org, the action plan, and the owner report. Use **Load a sample client** for Harbor & Pine Remodeling (fictional). |
-| The Activity Map | [`activity-map.html`](activity-map.html) | Phase 1 of the client tool suite. Functions, activities, and steps, with process flows, templates, and the shared company file. |
+| The Activity Map | [`activity-map.html`](activity-map.html) | Phase 1 of the client tool suite. A checklist of generic activities, then only the ticked ones go on the map. |
 
 Open them from [`index.html`](index.html).
 

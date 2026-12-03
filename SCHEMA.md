@@ -424,7 +424,7 @@ Each item:
 | `afterId` | This item comes after another item, which may sit in a different function. |
 | `ownerNote` | Short note about who owns it. |
 | `status` | `active` or `retired`. Retired stays in the file and keeps links. |
-| `templateKey` | Set when a built-in template added the item. Empty on typed items. |
+| `templateKey` | Set when the item was added from the checklist. Empty on items typed in the tree. The same key is not added twice. |
 | `notes` | Free text. Merge combines notes. |
 
 A process activity's steps use `afterId` to point at the previous step. The page shows those steps as a numbered flow.
