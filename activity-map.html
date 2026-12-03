@@ -61,6 +61,14 @@
   th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: top; }
   th { font-size: 12px; color: var(--stone); font-weight: 600; }
   .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .group { background: #fff; border: 1px solid var(--cardb); border-radius: 14px; padding: 12px 14px; margin: 10px 0; }
+  .group-head { width: 100%; text-align: left; background: none; border: 0; font-size: 18px; font-weight: 600; padding: 4px 0; }
+  .check-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+  .check-row.step { margin-left: 28px; }
+  .check-main { flex: 1; min-width: 0; }
+  .check-edit { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .check-edit select { width: auto; min-width: 140px; }
+  .tag { font-size: 11px; font-weight: 600; background: var(--sand); color: var(--stone); border-radius: 999px; padding: 2px 8px; }
   .confirm { position: fixed; inset: 0; background: rgba(41,45,48,.35); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
   .confirm[hidden] { display: none !important; }
   .confirm .card { width: min(480px, 100%); }
@@ -112,9 +120,9 @@
     ['both', 'Consultant and client', 'The consultant and the client can both edit. This page cannot tell who is at the keyboard. It is a house rule.'],
     ['client-review', 'Client with consultant review', 'When you open a file the client sends back, this page lists each add, change, and retire so you can accept or reject it. This page cannot lock the file.']
   ];
-  var VIEWS = [['tree', 'Tree'], ['flow', 'Process'], ['table', 'Table']];
+  var VIEWS = [['checklist', 'Checklist'], ['tree', 'Tree'], ['flow', 'Process'], ['table', 'Table']];
   var company = StructureCompany.blank();
-  var view = 'tree';
+  var view = 'checklist';
   var showRetired = false;
   var filters = { fn: '', type: '', frequency: '' };
   var openId = '';
@@ -160,93 +168,142 @@
   function freqLabel(value) { var label = 'Not set'; FREQS.forEach(function (row) { if (row[0] === value) label = row[1]; }); return label; }
   function modeCopy(id) { var text = MODES[0][2]; MODES.forEach(function (row) { if (row[0] === id) text = row[2]; }); return text; }
 
-  var TEMPLATES = [
-    { id: 'six', name: 'Six functions', blurb: 'Marketing, sales, operations, finance, people, and goals.', items: [
-      ['six:m', '', '', 'Marketing', 1, '', '', 0],
-      ['six:s', '', '', 'Sales', 1, '', '', 1],
-      ['six:o', '', '', 'Operations (Delivery)', 1, '', '', 2],
-      ['six:f', '', '', 'Finance', 1, '', '', 3],
-      ['six:p', '', '', 'People & Management', 1, '', '', 4],
-      ['six:g', '', '', 'Goals & Growth', 1, '', '', 5],
-      ['six:m1', 'six:m', '', 'Find the audience', 2, 'standalone', 'weekly', 0],
-      ['six:m2', 'six:m', '', 'Publish the message', 2, 'standalone', 'weekly', 1],
-      ['six:s1', 'six:s', '', 'First conversation', 2, 'standalone', 'per job/event', 0],
-      ['six:s2', 'six:s', '', 'Write the proposal', 2, 'standalone', 'per job/event', 1],
-      ['six:o1', 'six:o', '', 'Deliver the work', 2, 'process', '', 0],
-      ['six:o1a', 'six:o1', '', 'Plan the work', 3, '', '', 0],
-      ['six:o1b', 'six:o1', 'six:o1a', 'Do the work', 3, '', '', 1],
-      ['six:o1c', 'six:o1', 'six:o1b', 'Close the work', 3, '', '', 2],
-      ['six:f1', 'six:f', 'six:o1c', 'Send the invoice', 2, 'standalone', '', 0],
-      ['six:f2', 'six:f', '', 'Record the payment', 2, 'standalone', 'weekly', 1],
-      ['six:p1', 'six:p', '', 'Hire for a role', 2, 'standalone', 'as needed', 0],
-      ['six:p2', 'six:p', '', 'Run the weekly meeting', 2, 'standalone', 'weekly', 1],
-      ['six:g1', 'six:g', '', 'Set the quarter', 2, 'standalone', 'quarterly', 0],
-      ['six:g2', 'six:g', '', 'Review the numbers', 2, 'standalone', 'monthly', 1]
+  var PACKS = [['construction', 'Construction'], ['service', 'Service']];
+  var CHECKLIST = [
+    { id: 'marketing', name: 'Marketing', items: [
+      { key: 'mkt:audience', name: 'Find the audience', level: 2, type: 'standalone', frequency: 'weekly' },
+      { key: 'mkt:message', name: 'Publish the message', level: 2, type: 'standalone', frequency: 'weekly' },
+      { key: 'mkt:ask', name: 'Ask for the work', level: 2, type: 'standalone', frequency: 'weekly', pack: 'construction' },
+      { key: 'mkt:full', name: 'Keep the schedule full', level: 2, type: 'standalone', frequency: 'weekly', pack: 'service' }
     ]},
-    { id: 'build', name: 'Construction', blurb: 'A field company: estimate, schedule, build, then invoice.', items: [
-      ['b:m', '', '', 'Marketing', 1, '', '', 0],
-      ['b:s', '', '', 'Sales', 1, '', '', 1],
-      ['b:e', '', '', 'Estimating', 1, '', '', 2],
-      ['b:o', '', '', 'Field operations', 1, '', '', 3],
-      ['b:p', '', '', 'Purchasing', 1, '', '', 4],
-      ['b:f', '', '', 'Finance', 1, '', '', 5],
-      ['b:m1', 'b:m', '', 'Ask for the work', 2, 'standalone', 'weekly', 0],
-      ['b:s1', 'b:s', '', 'Walk the site', 2, 'standalone', 'per job/event', 0],
-      ['b:e1', 'b:e', '', 'Price the job', 2, 'process', '', 0],
-      ['b:e1a', 'b:e1', '', 'Measure', 3, '', '', 0],
-      ['b:e1b', 'b:e1', 'b:e1a', 'Price materials', 3, '', '', 1],
-      ['b:e1c', 'b:e1', 'b:e1b', 'Price labor', 3, '', '', 2],
-      ['b:e1d', 'b:e1', 'b:e1c', 'Send the estimate', 3, '', '', 3],
-      ['b:o1', 'b:o', '', 'Run the job', 2, 'process', '', 0],
-      ['b:o1a', 'b:o1', '', 'Schedule the crew', 3, '', '', 0],
-      ['b:o1b', 'b:o1', 'b:o1a', 'Do the work', 3, '', '', 1],
-      ['b:o1c', 'b:o1', 'b:o1b', 'Walk the finished job', 3, '', '', 2],
-      ['b:p1', 'b:p', 'b:e1b', 'Order materials', 2, 'standalone', '', 0],
-      ['b:f1', 'b:f', 'b:o1c', 'Invoice the job', 2, 'standalone', '', 0]
+    { id: 'sales', name: 'Sales', items: [
+      { key: 'sales:talk', name: 'First conversation', level: 2, type: 'standalone', frequency: 'per job/event' },
+      { key: 'sales:proposal', name: 'Write the proposal', level: 2, type: 'standalone', frequency: 'per job/event' },
+      { key: 'sales:site', name: 'Walk the site', level: 2, type: 'standalone', frequency: 'per job/event', pack: 'construction' },
+      { key: 'sales:price', name: 'Price the job', level: 2, type: 'process', frequency: '', pack: 'construction' },
+      { key: 'sales:measure', parent: 'sales:price', name: 'Measure', level: 3, frequency: '', pack: 'construction' },
+      { key: 'sales:materials', parent: 'sales:price', after: 'sales:measure', name: 'Price materials', level: 3, frequency: '', pack: 'construction' },
+      { key: 'sales:labor', parent: 'sales:price', after: 'sales:materials', name: 'Price labor', level: 3, frequency: '', pack: 'construction' },
+      { key: 'sales:estimate', parent: 'sales:price', after: 'sales:labor', name: 'Send the estimate', level: 3, frequency: '', pack: 'construction' },
+      { key: 'sales:book', name: 'Book the visit', level: 2, type: 'standalone', frequency: 'daily', pack: 'service' }
     ]},
-    { id: 'service', name: 'Service', blurb: 'Book a visit, diagnose, repair, and collect.', items: [
-      ['sv:m', '', '', 'Marketing', 1, '', '', 0],
-      ['sv:s', '', '', 'Sales', 1, '', '', 1],
-      ['sv:o', '', '', 'Operations', 1, '', '', 2],
-      ['sv:f', '', '', 'Finance', 1, '', '', 3],
-      ['sv:m1', 'sv:m', '', 'Keep the schedule full', 2, 'standalone', 'weekly', 0],
-      ['sv:s1', 'sv:s', '', 'Book the visit', 2, 'standalone', 'daily', 0],
-      ['sv:o1', 'sv:o', '', 'Complete the visit', 2, 'process', '', 0],
-      ['sv:o1a', 'sv:o1', '', 'Arrive and diagnose', 3, '', '', 0],
-      ['sv:o1b', 'sv:o1', 'sv:o1a', 'Do the repair', 3, '', '', 1],
-      ['sv:o1c', 'sv:o1', 'sv:o1b', 'Collect payment', 3, '', '', 2],
-      ['sv:f1', 'sv:f', 'sv:o1b', 'Invoice the visit', 2, 'standalone', '', 0],
-      ['sv:f2', 'sv:f', '', 'Review the numbers', 2, 'standalone', 'monthly', 1]
+    { id: 'operations', name: 'Operations', items: [
+      { key: 'ops:deliver', name: 'Deliver the work', level: 2, type: 'process', frequency: '' },
+      { key: 'ops:plan', parent: 'ops:deliver', name: 'Plan the work', level: 3, frequency: '' },
+      { key: 'ops:do', parent: 'ops:deliver', after: 'ops:plan', name: 'Do the work', level: 3, frequency: '' },
+      { key: 'ops:close', parent: 'ops:deliver', after: 'ops:do', name: 'Close the work', level: 3, frequency: '' },
+      { key: 'ops:run', name: 'Run the job', level: 2, type: 'process', frequency: '', pack: 'construction' },
+      { key: 'ops:crew', parent: 'ops:run', name: 'Schedule the crew', level: 3, frequency: '', pack: 'construction' },
+      { key: 'ops:build', parent: 'ops:run', after: 'ops:crew', name: 'Do the work on site', level: 3, frequency: '', pack: 'construction' },
+      { key: 'ops:walk', parent: 'ops:run', after: 'ops:build', name: 'Walk the finished job', level: 3, frequency: '', pack: 'construction' },
+      { key: 'ops:order', after: 'sales:materials', name: 'Order materials', level: 2, type: 'standalone', frequency: '', pack: 'construction' },
+      { key: 'ops:visit', name: 'Complete the visit', level: 2, type: 'process', frequency: '', pack: 'service' },
+      { key: 'ops:diagnose', parent: 'ops:visit', name: 'Arrive and diagnose', level: 3, frequency: '', pack: 'service' },
+      { key: 'ops:repair', parent: 'ops:visit', after: 'ops:diagnose', name: 'Do the repair', level: 3, frequency: '', pack: 'service' },
+      { key: 'ops:collect', parent: 'ops:visit', after: 'ops:repair', name: 'Collect payment', level: 3, frequency: '', pack: 'service' }
+    ]},
+    { id: 'finance', name: 'Finance', items: [
+      { key: 'fin:invoice', after: 'ops:close', name: 'Send the invoice', level: 2, type: 'standalone', frequency: '' },
+      { key: 'fin:payment', name: 'Record the payment', level: 2, type: 'standalone', frequency: 'weekly' },
+      { key: 'fin:job', after: 'ops:walk', name: 'Invoice the job', level: 2, type: 'standalone', frequency: '', pack: 'construction' },
+      { key: 'fin:visit', after: 'ops:repair', name: 'Invoice the visit', level: 2, type: 'standalone', frequency: '', pack: 'service' }
+    ]},
+    { id: 'admin', name: 'Admin/HR', items: [
+      { key: 'adm:hire', name: 'Hire for a role', level: 2, type: 'standalone', frequency: 'as needed' },
+      { key: 'adm:meeting', name: 'Run the weekly meeting', level: 2, type: 'standalone', frequency: 'weekly' }
+    ]},
+    { id: 'leadership', name: 'Leadership', items: [
+      { key: 'lead:quarter', name: 'Set the quarter', level: 2, type: 'standalone', frequency: 'quarterly' },
+      { key: 'lead:numbers', name: 'Review the numbers', level: 2, type: 'standalone', frequency: 'monthly' }
     ]}
   ];
+  var packsOn = { construction: false, service: false };
+  var collapsed = {};
+  var ticks = {};
+  var drafts = {};
+  var customs = [];
+  var customDraft = {};
 
-  function templateById(id) { var found = null; TEMPLATES.forEach(function (tpl) { if (tpl.id === id) found = tpl; }); return found; }
-  function applyTemplate(id) {
-    var tpl = templateById(id);
-    if (!tpl) return;
-    var byKey = {};
-    items().forEach(function (item) { if (item.templateKey) byKey[item.templateKey] = item; });
-    var added = 0;
-    tpl.items.forEach(function (raw) {
-      if (byKey[raw[0]]) return;
-      var parent = raw[1] ? byKey[raw[1]] : null;
-      if (raw[1] && !parent) return;
-      var item = StructureCompany.mapItem({
-        id: uid('item'), name: raw[3], level: raw[4], parentId: parent ? parent.id : '',
-        type: raw[5], order: raw[7], frequency: raw[6], templateKey: raw[0], status: 'active'
+  function packLabel(id) { var label = ''; PACKS.forEach(function (row) { if (row[0] === id) label = row[1]; }); return label; }
+  function onMapKey(key) { var found = null; items().forEach(function (item) { if (item.templateKey === key) found = item; }); return found; }
+  function catalogRows() {
+    var rows = [];
+    CHECKLIST.forEach(function (group) {
+      rows.push({ key: 'fn:' + group.id, name: group.name, level: 1, group: group.id, pack: '', type: '', frequency: '', parent: '', after: '' });
+      group.items.forEach(function (item) {
+        rows.push({ key: item.key, name: item.name, level: item.level, group: group.id, pack: item.pack || '', type: item.type || '', frequency: item.frequency || '', parent: item.parent || ('fn:' + group.id), after: item.after || '' });
       });
-      items().push(item);
-      byKey[raw[0]] = item;
-      added++;
     });
-    tpl.items.forEach(function (raw) {
-      if (!raw[2] || !byKey[raw[0]] || !byKey[raw[2]]) return;
-      if (!byKey[raw[0]].afterId) byKey[raw[0]].afterId = byKey[raw[2]].id;
+    customs.forEach(function (item) { rows.push(item); });
+    return rows;
+  }
+  function rowVisible(row) { return !row.pack || !!packsOn[row.pack]; }
+  function choice(row) {
+    var draft = drafts[row.key] || {};
+    return {
+      name: draft.name || row.name,
+      type: draft.type || row.type || 'standalone',
+      frequency: draft.frequency != null ? draft.frequency : (row.frequency || '')
+    };
+  }
+  function childWants(key, byKey) {
+    var hit = false;
+    catalogRows().forEach(function (row) {
+      if (hit || row.parent !== key || !rowVisible(row)) return;
+      if (ticks[row.key] && !onMapKey(row.key)) hit = true;
+      else if (childWants(row.key, byKey)) hit = true;
     });
-    StructureCompany.normalizeMap(company);
-    setMsg(added ? 'Added ' + added + ' from ' + tpl.name + '. Items you typed were left as they are.' : tpl.name + ' is already on this map. Nothing was renamed or removed.');
-    persist();
-    render();
+    return hit;
+  }
+  function addSelected() {
+    var have = {};
+    items().forEach(function (item) { if (item.templateKey) have[item.templateKey] = item; });
+    var rows = catalogRows().filter(rowVisible);
+    var byKey = {};
+    rows.forEach(function (row) { byKey[row.key] = row; });
+    function needed(key) {
+      var row = byKey[key];
+      if (!row || have[key]) return false;
+      if (row.level > 1 && ticks[key]) return true;
+      return childWants(key, byKey);
+    }
+    var skipped = 0;
+    rows.forEach(function (row) { if (row.level > 1 && ticks[row.key] && have[row.key]) skipped++; });
+    var added = 0;
+    [1, 2, 3].forEach(function (level) {
+      rows.forEach(function (row) {
+        if (row.level !== level || !needed(row.key) || have[row.key]) return;
+        var parentId = '';
+        if (row.parent) {
+          var parent = have[row.parent];
+          if (!parent) return;
+          parentId = parent.id;
+        }
+        var picked = choice(row);
+        var item = StructureCompany.mapItem({
+          id: uid('item'),
+          name: picked.name,
+          level: row.level,
+          parentId: parentId,
+          type: row.level === 2 ? picked.type : '',
+          frequency: picked.frequency,
+          order: items().filter(function (it) { return it.parentId === parentId; }).length,
+          templateKey: row.key,
+          status: 'active'
+        });
+        items().push(item);
+        have[row.key] = item;
+        added++;
+      });
+    });
+    rows.forEach(function (row) {
+      if (!row.after || !have[row.key] || !have[row.after] || have[row.key].afterId) return;
+      have[row.key].afterId = have[row.after].id;
+    });
+    var summary = added ? 'Added ' + added + ' to the map.' : 'Nothing new to add.';
+    if (skipped) summary += ' Skipped ' + skipped + ' already on the map.';
+    view = added ? 'tree' : view;
+    commit(summary);
   }
 
   function linksTo(id) {
@@ -463,12 +520,6 @@
     host.appendChild(h('p', { class: 'rule', text: modeCopy(company.map.settings.editMode) }));
     if (issues.errors.length) host.appendChild(h('p', { class: 'msg error', text: issues.errors.slice(0, 3).join(' ') }));
     if (issues.warnings.length) host.appendChild(h('p', { class: 'msg', text: issues.warnings.slice(0, 3).join(' ') }));
-    var templates = h('div', { class: 'btn-row' });
-    TEMPLATES.forEach(function (tpl) {
-      templates.appendChild(h('button', { type: 'button', class: 'btn', 'data-template': tpl.id, onclick: function () { applyTemplate(tpl.id); } }, document.createTextNode(tpl.name)));
-    });
-    host.appendChild(h('p', { class: 'meta', text: 'A template only adds what is missing. It does not rename, move, or remove items you typed.' }));
-    host.appendChild(templates);
   }
 
   function editor(item) {
@@ -555,13 +606,105 @@
     }
     return card;
   }
+  function renderChecklist() {
+    var host = document.getElementById('view');
+    host.appendChild(h('div', { class: 'card' },
+      h('h2', { text: 'Master checklist' }),
+      h('p', { class: 'lede', text: 'Tick what this client actually does. Industry options stay on this list until you tick them. Nothing is added to the map until you press the button.' }),
+      (function () {
+        var row = h('div', { class: 'btn-row' });
+        PACKS.forEach(function (pack) {
+          row.appendChild(h('label', { class: 'meta' }, h('input', { type: 'checkbox', checked: packsOn[pack[0]] ? 'checked' : false, onchange: function (e) { packsOn[pack[0]] = e.target.checked; render(); } }), document.createTextNode(' Show ' + pack[1] + ' options')));
+        });
+        return row;
+      })()
+    ));
+    var selected = 0;
+    catalogRows().forEach(function (row) { if (row.level > 1 && rowVisible(row) && ticks[row.key] && !onMapKey(row.key)) selected++; });
+    CHECKLIST.forEach(function (group) {
+      var box = h('div', { class: 'group' });
+      var count = group.items.filter(function (item) { return rowVisible({ pack: item.pack || '' }); }).length + customs.filter(function (item) { return item.group === group.id; }).length;
+      box.appendChild(h('button', { type: 'button', class: 'group-head', onclick: function () { collapsed[group.id] = !collapsed[group.id]; render(); } }, document.createTextNode((collapsed[group.id] ? 'Show ' : 'Hide ') + group.name + ' (' + count + ')')));
+      if (!collapsed[group.id]) {
+        catalogRows().filter(function (row) { return row.group === group.id && row.level > 1 && rowVisible(row); }).forEach(function (row) {
+          box.appendChild(checkRow(row));
+        });
+        box.appendChild(customForm(group));
+      }
+      host.appendChild(box);
+    });
+    host.appendChild(h('div', { class: 'btn-row' },
+      h('button', { type: 'button', class: 'btn red', id: 'addSelected', onclick: addSelected }, document.createTextNode('Add selected to Activity Map' + (selected ? ' (' + selected + ')' : '')))
+    ));
+  }
+  function checkRow(row) {
+    var placed = onMapKey(row.key);
+    var picked = choice(row);
+    var box = h('input', {
+      type: 'checkbox',
+      checked: placed || ticks[row.key] ? 'checked' : false,
+      disabled: placed ? 'disabled' : false,
+      'aria-label': row.name,
+      onchange: function (e) { ticks[row.key] = e.target.checked; render(); }
+    });
+    var title = h('div', { class: 'node-top' }, h('strong', { text: picked.name }));
+    if (row.pack) title.appendChild(h('span', { class: 'tag', text: packLabel(row.pack) }));
+    if (placed) title.appendChild(h('span', { class: 'meta', text: 'Already on the map' }));
+    var edits = h('div', { class: 'check-edit' });
+    if (row.level === 2) {
+      var type = optionList([['standalone', 'Standalone'], ['process', 'Process']], picked.type);
+      type.disabled = !!placed;
+      type.setAttribute('aria-label', 'Type for ' + row.name);
+      type.onchange = function () { drafts[row.key] = drafts[row.key] || {}; drafts[row.key].type = type.value; };
+      edits.appendChild(type);
+    } else edits.appendChild(h('span', { class: 'meta', text: 'Step' }));
+    var freq = optionList(FREQS, picked.frequency);
+    freq.disabled = !!placed;
+    freq.setAttribute('aria-label', 'Frequency for ' + row.name);
+    freq.onchange = function () { drafts[row.key] = drafts[row.key] || {}; drafts[row.key].frequency = freq.value; };
+    edits.appendChild(freq);
+    return h('div', { class: 'check-row' + (row.level === 3 ? ' step' : '') }, box, h('div', { class: 'check-main' }, title, edits));
+  }
+  function customForm(group) {
+    var draft = customDraft[group.id] || { name: '', level: '2', type: 'standalone', frequency: '', parent: '' };
+    customDraft[group.id] = draft;
+    var name = h('input', { type: 'text', value: draft.name, placeholder: 'Your own item', 'aria-label': 'Custom item in ' + group.name, oninput: function (e) { draft.name = e.target.value; } });
+    var level = optionList([['2', 'Activity'], ['3', 'Step']], draft.level);
+    level.setAttribute('aria-label', 'Custom level');
+    level.onchange = function () { draft.level = level.value; render(); };
+    var type = optionList([['standalone', 'Standalone'], ['process', 'Process']], draft.type);
+    type.setAttribute('aria-label', 'Custom type');
+    type.onchange = function () { draft.type = type.value; };
+    var freq = optionList(FREQS, draft.frequency);
+    freq.setAttribute('aria-label', 'Custom frequency');
+    freq.onchange = function () { draft.frequency = freq.value; };
+    var parents = [['', 'Choose the activity']];
+    catalogRows().forEach(function (row) {
+      if (row.group === group.id && row.level === 2 && rowVisible(row)) parents.push([row.key, row.name]);
+    });
+    var parent = optionList(parents, draft.parent);
+    parent.setAttribute('aria-label', 'Custom step belongs to');
+    parent.onchange = function () { draft.parent = parent.value; };
+    return h('div', { class: 'check-edit', style: 'margin-top:10px' }, name, level, draft.level === '3' ? parent : type, freq,
+      h('button', { type: 'button', class: 'btn', onclick: function () {
+        var label = String(draft.name || '').trim();
+        if (!label) { setMsg('Type a name, then put it on the list.'); return; }
+        if (draft.level === '3' && !draft.parent) { setMsg('Choose the activity this step belongs to.'); return; }
+        var key = uid('custom');
+        customs.push({ key: key, name: label, level: draft.level === '3' ? 3 : 2, group: group.id, pack: '', type: draft.level === '3' ? '' : (draft.type || 'standalone'), frequency: draft.frequency || '', parent: draft.level === '3' ? draft.parent : ('fn:' + group.id), after: '' });
+        ticks[key] = true;
+        draft.name = '';
+        setMsg(label + ' is on the checklist and selected.');
+        render();
+      } }, document.createTextNode('Put on the list')));
+  }
   function renderTree() {
     var host = document.getElementById('view');
     var roots = items().filter(function (item) { return item.level === 1; }).sort(function (a, b) { return a.order - b.order; });
     if (!roots.length) {
       host.appendChild(h('div', { class: 'card', id: 'empty' },
         h('h2', { text: 'Nothing on the map yet' }),
-        h('p', { class: 'lede', text: 'Start from a template, or add the first function. You can add your own items after a template, and a later template will not overwrite them.' }),
+        h('p', { class: 'lede', text: 'Tick what applies on the Checklist, then add only those. Or add a function here.' }),
         h('button', { type: 'button', class: 'btn red', onclick: function () { addItem(null, 1); } }, document.createTextNode('Add a function'))
       ));
       return;
@@ -681,6 +824,7 @@
     if (view === 'review' && review) renderReview();
     else if (view === 'flow') renderFlow();
     else if (view === 'table') renderTable();
+    else if (view === 'checklist') renderChecklist();
     else renderTree();
     paintPaper();
   }
@@ -705,6 +849,7 @@
       reader.readAsText(picked);
     }});
     document.body.appendChild(file);
+    persist();
     render();
   }
   boot();
