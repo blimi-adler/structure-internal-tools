@@ -78,7 +78,13 @@
   .start-num { width: 48px; height: 48px; border-radius: 50%; background: var(--red); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 600; }
   .big { padding: 14px 18px; font-size: 16px; border-radius: 12px; }
   .sticky { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 24px; background: rgba(246,241,232,.96); border-top: 1px solid var(--line); }
-  body.has-bar .wrap { padding-bottom: 180px; }
+  body.has-bar { scroll-padding-bottom: 140px; }
+  body.has-bar .wrap { padding-bottom: 160px; }
+  body.has-bar .adder,
+  body.has-bar .check-row,
+  body.has-bar .group,
+  body.has-bar .adder button,
+  body.has-bar .check-row button { scroll-margin-bottom: 140px; }
   .tag { font-size: 11px; font-weight: 600; background: var(--sand); color: var(--stone); border-radius: 999px; padding: 2px 8px; }
   .org-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
   .org-scroll { overflow: auto; border: 1px solid var(--line); border-radius: 16px; background: #fff; padding: 24px 16px 32px; }
@@ -167,6 +173,19 @@
   var pendingFile = null;
   var issues = { errors: [], warnings: [] };
 
+  var savedAtBoot = null;
+  var peopleDraft = { name: '', role: '', department: '', place: '' };
+  function startFresh(name) {
+    company = StructureCompany.blank();
+    company.company.name = name;
+    savedAtBoot = null;
+    startHint = '';
+    issues = { errors: [], warnings: [] };
+    view = 'catalog';
+    setMsg('');
+    persist();
+    render();
+  }
   function uid(prefix) { return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
   function h(tag, attrs) {
     var el = document.createElement(tag);
@@ -508,9 +527,7 @@
       StructureCompany.normalizeMap(company);
       issues = StructureCompany.validateMap(company.map.items);
       if (issues.errors.length) {
-        setMsg(issues.errors[0]);
-        var bad = document.getElementById('msg');
-        if (bad) bad.className = 'msg error';
+        setMsg('');
         render();
         return;
       }
@@ -518,7 +535,7 @@
       company.app = StructureCompany.APP;
       company.version = StructureCompany.VERSION;
       company.exportedAt = new Date().toISOString();
-      StructureCompany.download(StructureCompany.slug(company.company.name) + '-company.json', company);
+      StructureCompany.download(StructureCompany.companyFileName(company), company);
       if (StructureCompany.rememberCompany) StructureCompany.rememberCompany(company);
       var extra = issues.warnings.length ? ' ' + issues.warnings.length + (issues.warnings.length === 1 ? ' warning was kept in the file.' : ' warnings were kept in the file.') : '';
       setMsg('Downloaded the company file.' + extra);
@@ -552,6 +569,7 @@
     company = StructureCompany.applyFile(mode === 'replace' ? StructureCompany.blank() : company, pendingFile, mode);
     pendingFile = null;
     view = 'tree';
+    issues = StructureCompany.validateMap(company.map.items);
     persist();
     setMsg((mode === 'replace' ? 'Replaced the map with ' : 'Merged ') + info.label + ' for ' + (company.company.name || 'this company') + '.');
     render();
@@ -652,12 +670,63 @@
     if (issues.warnings.length) host.appendChild(h('p', { class: 'msg', text: issues.warnings.slice(0, 3).join(' ') }));
   }
 
+  function peoplePanel() {
+    var card = h('div', { class: 'card', id: 'peoplePanel' },
+      h('h3', { text: 'People' }),
+      h('p', { class: 'meta', text: 'Add the people who do the work. Then open an activity and assign a percent.' })
+    );
+    var depts = [['', 'Department'], ['Marketing', 'Marketing'], ['Sales', 'Sales'], ['Operations', 'Operations'], ['Finance', 'Finance'], ['HR', 'HR'], ['Leadership', 'Leadership']];
+    var places = [['', 'Field or office'], ['field', 'Field'], ['office', 'Office']];
+    (company.roster || []).forEach(function (person) {
+      var name = h('input', { type: 'text', value: person.name || '', 'aria-label': 'Person name', placeholder: 'Name', style: 'min-width:140px', oninput: function (e) { person.name = e.target.value.trim(); persist(); } });
+      var role = h('input', { type: 'text', value: person.role || '', 'aria-label': 'Role', placeholder: 'Role', style: 'min-width:120px', oninput: function (e) { person.role = e.target.value.trim(); persist(); } });
+      var dept = optionList(depts, person.department || '');
+      dept.setAttribute('aria-label', 'Department');
+      dept.onchange = function () { person.department = dept.value; persist(); };
+      var place = optionList(places, person.place || '');
+      place.setAttribute('aria-label', 'Field or office');
+      place.onchange = function () { person.place = place.value; persist(); };
+      var remove = h('button', { type: 'button', class: 'btn', onclick: function () {
+        company.roster = (company.roster || []).filter(function (row) { return row.id !== person.id; });
+        items().forEach(function (item) {
+          item.assignments = (item.assignments || []).filter(function (row) { return row.personId !== person.id; });
+        });
+        StructureCompany.normalizeMap(company);
+        persist();
+        render();
+      } }, document.createTextNode('Remove'));
+      card.appendChild(h('div', { class: 'adder' }, name, role, dept, place, remove));
+    });
+    var draft = peopleDraft;
+    var name = h('input', { type: 'text', value: draft.name, placeholder: 'Name', 'aria-label': 'New person name', style: 'min-width:140px', oninput: function (e) { draft.name = e.target.value; } });
+    var role = h('input', { type: 'text', value: draft.role, placeholder: 'Role', 'aria-label': 'New person role', style: 'min-width:120px', oninput: function (e) { draft.role = e.target.value; } });
+    var dept = optionList(depts, draft.department);
+    dept.setAttribute('aria-label', 'New person department');
+    dept.onchange = function () { draft.department = dept.value; };
+    var place = optionList(places, draft.place);
+    place.setAttribute('aria-label', 'New person field or office');
+    place.onchange = function () { draft.place = place.value; };
+    card.appendChild(h('div', { class: 'adder' }, name, role, dept, place, h('button', { type: 'button', class: 'btn red', onclick: function () {
+      var label = String(draft.name || '').trim();
+      if (!label) { setMsg('Type a name.'); return; }
+      company.roster = company.roster || [];
+      company.roster.push({ id: uid('p'), name: label, role: String(draft.role || '').trim(), department: draft.department || '', place: draft.place || '', manager: '', startDate: '' });
+      draft.name = '';
+      draft.role = '';
+      draft.department = '';
+      draft.place = '';
+      setMsg(label + ' is on the roster.');
+      persist();
+      render();
+    } }, document.createTextNode('Add person'))));
+    return card;
+  }
   function assignmentEditor(item) {
     var box = h('div', { class: 'wide' });
     box.appendChild(h('span', { text: 'Assignments' }));
     var people = company.roster || [];
     if (!people.length) {
-      box.appendChild(h('p', { class: 'meta', text: assignmentText(item) || 'No people on this file yet. Open a team assessment to bring them in.' }));
+      box.appendChild(h('p', { class: 'meta', text: 'No people yet. Add them in the People panel.' }));
       return box;
     }
     people.forEach(function (person) {
@@ -670,7 +739,11 @@
         var list = (item.assignments || []).filter(function (row) { return row.personId !== person.id; });
         if (role.value) list.push({ personId: person.id, role: role.value === 'helper' ? 'helper' : 'owner', pct: Number(pct.value) || 0 });
         item.assignments = list;
-        StructureCompany.normalizeMap(company);
+        var live = byId(item.id);
+        if (live) live.assignments = list;
+        (company.activities || []).forEach(function (act) {
+          if (act.id === item.id) act.assignments = list.map(function (row) { return { personId: row.personId, role: row.role, pct: row.pct }; });
+        });
         persist();
       }
       role.onchange = saveAssign;
@@ -796,13 +869,27 @@
           h('button', { type: 'button', class: 'btn red big', id: 'startCompany', onclick: function () {
             if (!String(company.company.name || '').trim()) {
               startHint = 'Type a company name, then start.';
-              setMsg(startHint);
+              setMsg('');
               render();
+              return;
+            }
+            var typed = String(company.company.name || '').trim();
+            if ((company.map.items || []).length) {
+              ask('This name is already saved', 'Open the saved map for ' + typed + ', or start fresh with an empty map.', [
+                { label: 'Open saved', primary: true, run: function () {
+                  startHint = '';
+                  view = 'tree';
+                  issues = StructureCompany.validateMap(company.map.items);
+                  setMsg('Opened the saved map for ' + typed + '.');
+                  render();
+                } },
+                { label: 'Start fresh', run: function () { startFresh(typed); } }
+              ]);
               return;
             }
             startHint = '';
             view = 'catalog';
-            setMsg('Now pick the activities.');
+            setMsg('');
             render();
           } }, document.createTextNode('Start this company')),
           h('button', { type: 'button', class: 'btn big', onclick: function () { document.getElementById('file').click(); } }, document.createTextNode('Open a saved file'))
@@ -1153,10 +1240,18 @@
     else if (view === 'start') renderStart();
     else renderTree();
     if (view !== 'start') {
+      if (view === 'tree' || view === 'catalog' || view === 'chart' || view === 'flow' || view === 'table') {
+        document.getElementById('view').insertBefore(peoplePanel(), document.getElementById('view').firstChild);
+      }
       document.getElementById('view').appendChild(h('div', { class: 'card', id: 'nextStep' },
         h('h3', { text: 'Next step' }),
-        h('p', { text: 'Team Assessment is next. Download the company file, then use Open a saved file on that page.' }),
-        h('p', {}, h('a', { href: 'team-assessment-tool.html', text: 'Open Team Assessment' }))
+        h('p', { text: 'Download the company file, then open it in the next tool.' }),
+        h('p', {},
+          h('a', { href: 'team-assessment-tool.html', text: 'Team Assessment' }),
+          document.createTextNode(' and '),
+          h('a', { href: 'https://blimi-adler.github.io/pivotyestools/systems-ai-review.html', text: 'Systems and AI Review' })
+        ),
+        h('p', { class: 'meta', text: 'Process tool: coming soon.' })
       ));
     }
     paintPaper();
