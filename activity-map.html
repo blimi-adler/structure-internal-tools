@@ -63,12 +63,25 @@
   .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .group { background: #fff; border: 1px solid var(--cardb); border-radius: 14px; padding: 12px 14px; margin: 10px 0; }
   .group-head { width: 100%; text-align: left; background: none; border: 0; font-size: 18px; font-weight: 600; padding: 4px 0; }
-  .check-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
-  .check-row.step { margin-left: 28px; }
-  .check-main { flex: 1; min-width: 0; }
-  .check-edit { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-  .check-edit select { width: auto; min-width: 140px; }
+  .check-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .check-row.step { margin-left: 22px; }
+  .check-row select { width: auto; min-width: 120px; }
+  .adder { display: flex; gap: 8px; margin-top: 8px; }
+  .adder input { flex: 1; }
+  .nav .step-btn { border-radius: 14px; text-align: left; padding: 10px 12px; background: #fff; color: var(--ink); font-weight: 600; }
+  .nav .step-btn .k { display: block; font-size: 12px; font-weight: 600; opacity: .72; }
+  .nav .step-btn.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  #nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #nav .btn-row { grid-column: 1 / -1; margin: 0; }
+  .group h2 { font-size: 22px; margin-bottom: 4px; }
+  .start-card { display: grid; grid-template-columns: 48px 1fr; gap: 14px; align-items: start; }
+  .start-num { width: 48px; height: 48px; border-radius: 50%; background: var(--red); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 600; }
+  .big { padding: 14px 18px; font-size: 16px; border-radius: 12px; }
+  .sticky { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 24px; background: rgba(246,241,232,.96); border-top: 1px solid var(--line); }
+  body.has-bar .wrap { padding-bottom: 96px; }
   .tag { font-size: 11px; font-weight: 600; background: var(--sand); color: var(--stone); border-radius: 999px; padding: 2px 8px; }
+  [hidden] { display: none !important; }
+  #setup:empty, #msg:empty { display: none; }
   .confirm { position: fixed; inset: 0; background: rgba(41,45,48,.35); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
   .confirm[hidden] { display: none !important; }
   .confirm .card { width: min(480px, 100%); }
@@ -92,7 +105,7 @@
     <div class="top">
       <div>
         <h1>Map the <em>work.</em></h1>
-        <p class="lede">One list for this client: functions, activities, and steps. A process is an activity whose steps follow one another. The company file keeps the same activity ids the Team Assessment already uses.</p>
+        <p class="lede">A new company takes three steps. Name it, pick the activities, then review the map.</p>
       </div>
       <label class="company"><span>Company</span><input id="companyName" type="text" placeholder="Company name" aria-label="Company name"></label>
     </div>
@@ -120,9 +133,9 @@
     ['both', 'Consultant and client', 'The consultant and the client can both edit. This page cannot tell who is at the keyboard. It is a house rule.'],
     ['client-review', 'Client with consultant review', 'When you open a file the client sends back, this page lists each add, change, and retire so you can accept or reject it. This page cannot lock the file.']
   ];
-  var VIEWS = [['checklist', 'Checklist'], ['tree', 'Tree'], ['flow', 'Process'], ['table', 'Table']];
+  var VIEWS = [['tree', 'Tree'], ['flow', 'Process'], ['table', 'Table']];
   var company = StructureCompany.blank();
-  var view = 'checklist';
+  var view = 'start';
   var showRetired = false;
   var filters = { fn: '', type: '', frequency: '' };
   var openId = '';
@@ -171,14 +184,23 @@
   var PACKS = [['construction', 'Construction'], ['service', 'Service']];
   var CHECKLIST = [
     { id: 'marketing', name: 'Marketing', items: [
+      { key: 'mkt:ads', name: 'Advertising', level: 2, type: 'standalone', frequency: 'weekly' },
+      { key: 'mkt:social', name: 'Manage social media', level: 2, type: 'standalone', frequency: 'weekly' },
+      { key: 'mkt:web', name: 'Manage website', level: 2, type: 'standalone', frequency: 'weekly' },
       { key: 'mkt:audience', name: 'Find the audience', level: 2, type: 'standalone', frequency: 'weekly' },
       { key: 'mkt:message', name: 'Publish the message', level: 2, type: 'standalone', frequency: 'weekly' },
       { key: 'mkt:ask', name: 'Ask for the work', level: 2, type: 'standalone', frequency: 'weekly', pack: 'construction' },
       { key: 'mkt:full', name: 'Keep the schedule full', level: 2, type: 'standalone', frequency: 'weekly', pack: 'service' }
     ]},
     { id: 'sales', name: 'Sales', items: [
+      { key: 'sales:outreach', name: 'Outreach', level: 2, type: 'standalone', frequency: 'weekly' },
+      { key: 'sales:leads', name: 'Generate leads', level: 2, type: 'standalone', frequency: 'weekly' },
+      { key: 'sales:manage', name: 'Manage leads', level: 2, type: 'standalone', frequency: 'daily' },
+      { key: 'sales:follow', name: 'Follow up', level: 2, type: 'standalone', frequency: 'daily' },
+      { key: 'sales:meet', name: 'Sales meetings', level: 2, type: 'standalone', frequency: 'weekly' },
+      { key: 'sales:proposal', name: 'Proposals and estimates', level: 2, type: 'standalone', frequency: 'per job/event' },
+      { key: 'sales:bid', name: 'Job bidding', level: 2, type: 'standalone', frequency: 'per job/event' },
       { key: 'sales:talk', name: 'First conversation', level: 2, type: 'standalone', frequency: 'per job/event' },
-      { key: 'sales:proposal', name: 'Write the proposal', level: 2, type: 'standalone', frequency: 'per job/event' },
       { key: 'sales:site', name: 'Walk the site', level: 2, type: 'standalone', frequency: 'per job/event', pack: 'construction' },
       { key: 'sales:price', name: 'Price the job', level: 2, type: 'process', frequency: '', pack: 'construction' },
       { key: 'sales:measure', parent: 'sales:price', name: 'Measure', level: 3, frequency: '', pack: 'construction' },
@@ -188,6 +210,7 @@
       { key: 'sales:book', name: 'Book the visit', level: 2, type: 'standalone', frequency: 'daily', pack: 'service' }
     ]},
     { id: 'operations', name: 'Operations', items: [
+      { key: 'ops:sched', name: 'Scheduling', level: 2, type: 'standalone', frequency: 'daily' },
       { key: 'ops:deliver', name: 'Deliver the work', level: 2, type: 'process', frequency: '' },
       { key: 'ops:plan', parent: 'ops:deliver', name: 'Plan the work', level: 3, frequency: '' },
       { key: 'ops:do', parent: 'ops:deliver', after: 'ops:plan', name: 'Do the work', level: 3, frequency: '' },
@@ -203,12 +226,22 @@
       { key: 'ops:collect', parent: 'ops:visit', after: 'ops:repair', name: 'Collect payment', level: 3, frequency: '', pack: 'service' }
     ]},
     { id: 'finance', name: 'Finance', items: [
+      { key: 'fin:ap', name: 'Accounts payable', level: 2, type: 'standalone', frequency: 'weekly' },
+      { key: 'fin:ar', name: 'Accounts receivable', level: 2, type: 'standalone', frequency: 'weekly' },
+      { key: 'fin:books', name: 'Bookkeeping', level: 2, type: 'standalone', frequency: 'weekly' },
+      { key: 'fin:payroll', name: 'Payroll', level: 2, type: 'standalone', frequency: 'monthly' },
+      { key: 'fin:report', name: 'Financial reporting', level: 2, type: 'standalone', frequency: 'monthly' },
       { key: 'fin:invoice', after: 'ops:close', name: 'Send the invoice', level: 2, type: 'standalone', frequency: '' },
       { key: 'fin:payment', name: 'Record the payment', level: 2, type: 'standalone', frequency: 'weekly' },
       { key: 'fin:job', after: 'ops:walk', name: 'Invoice the job', level: 2, type: 'standalone', frequency: '', pack: 'construction' },
       { key: 'fin:visit', after: 'ops:repair', name: 'Invoice the visit', level: 2, type: 'standalone', frequency: '', pack: 'service' }
     ]},
-    { id: 'admin', name: 'Admin/HR', items: [
+    { id: 'admin', name: 'HR', items: [
+      { key: 'adm:recruit', name: 'Recruiting', level: 2, type: 'standalone', frequency: 'as needed' },
+      { key: 'adm:onboard', name: 'Onboarding', level: 2, type: 'standalone', frequency: 'as needed' },
+      { key: 'adm:manage', name: 'Managing employees', level: 2, type: 'standalone', frequency: 'weekly' },
+      { key: 'adm:term', name: 'Terminating', level: 2, type: 'standalone', frequency: 'as needed' },
+      { key: 'adm:policy', name: 'Policies and procedures', level: 2, type: 'standalone', frequency: 'yearly' },
       { key: 'adm:hire', name: 'Hire for a role', level: 2, type: 'standalone', frequency: 'as needed' },
       { key: 'adm:meeting', name: 'Run the weekly meeting', level: 2, type: 'standalone', frequency: 'weekly' }
     ]},
@@ -217,7 +250,10 @@
       { key: 'lead:numbers', name: 'Review the numbers', level: 2, type: 'standalone', frequency: 'monthly' }
     ]}
   ];
+  var extraGroups = [];
+  var newFunctionName = '';
   var packsOn = { construction: false, service: false };
+  function allGroups() { return CHECKLIST.concat(extraGroups); }
   var collapsed = {};
   var ticks = {};
   var drafts = {};
@@ -228,7 +264,7 @@
   function onMapKey(key) { var found = null; items().forEach(function (item) { if (item.templateKey === key) found = item; }); return found; }
   function catalogRows() {
     var rows = [];
-    CHECKLIST.forEach(function (group) {
+    allGroups().forEach(function (group) {
       rows.push({ key: 'fn:' + group.id, name: group.name, level: 1, group: group.id, pack: '', type: '', frequency: '', parent: '', after: '' });
       group.items.forEach(function (item) {
         rows.push({ key: item.key, name: item.name, level: item.level, group: group.id, pack: item.pack || '', type: item.type || '', frequency: item.frequency || '', parent: item.parent || ('fn:' + group.id), after: item.after || '' });
@@ -474,6 +510,7 @@
     review = null;
     issues = StructureCompany.validateMap(company.map.items);
     persist();
+    view = company.map.items.length ? 'tree' : 'catalog';
     setMsg('Opened the company file for ' + (company.company.name || 'this company') + '.');
     render();
   }
@@ -503,6 +540,9 @@
   }
 
   function paintSetup() {
+    var host = document.getElementById('setup');
+    clear(host);
+    if (view === 'start' || view === 'catalog') return;
     var host = document.getElementById('setup');
     clear(host);
     var mode = optionList(MODES.map(function (row) { return [row[0], row[1]]; }), company.map.settings.editMode);
@@ -606,36 +646,107 @@
     }
     return card;
   }
+  function renderStart() {
+    var host = document.getElementById('view');
+    var name = h('input', { id: 'startName', type: 'text', value: company.company.name || '', placeholder: 'Company name', 'aria-label': 'Company name', oninput: function (e) {
+      company.company.name = e.target.value.trim();
+      var header = document.getElementById('companyName');
+      if (header) header.value = e.target.value;
+      persist();
+    } });
+    host.appendChild(h('div', { class: 'card start-card', id: 'startScreen' },
+      h('div', { class: 'start-num', text: '1' }),
+      h('div', {},
+        h('h2', { text: 'Name the company' }),
+        h('p', { class: 'meta', text: 'Type the name, or open a file you already saved.' }),
+        h('div', { style: 'margin:10px 0' }, name),
+        h('div', { class: 'btn-row' },
+          h('button', { type: 'button', class: 'btn red big', id: 'startCompany', onclick: function () {
+            if (!company.company.name) { setMsg('Type the company name first.'); return; }
+            view = 'catalog';
+            setMsg('Now pick the activities.');
+            render();
+          } }, document.createTextNode('Start this company')),
+          h('button', { type: 'button', class: 'btn big', onclick: function () { document.getElementById('file').click(); } }, document.createTextNode('Open a saved file'))
+        )
+      )
+    ));
+    host.appendChild(h('div', { class: 'card start-card' },
+      h('div', { class: 'start-num', text: '2' }),
+      h('div', {},
+        h('h2', { text: 'Pick activities from the catalog' }),
+        h('p', { class: 'meta', text: 'Tick only the work this company does. You can add your own.' }),
+        h('button', { type: 'button', class: 'btn red big', onclick: function () { view = 'catalog'; render(); } }, document.createTextNode('Open the catalog'))
+      )
+    ));
+    host.appendChild(h('div', { class: 'card start-card' },
+      h('div', { class: 'start-num', text: '3' }),
+      h('div', {},
+        h('h2', { text: 'Review your Activity Map' }),
+        h('p', { class: 'meta', text: 'See the functions and activities you added. Change names, owners, and steps there.' }),
+        h('button', { type: 'button', class: 'btn big', onclick: function () { view = 'tree'; render(); } }, document.createTextNode('Review your Activity Map'))
+      )
+    ));
+  }
   function renderChecklist() {
     var host = document.getElementById('view');
     host.appendChild(h('div', { class: 'card' },
-      h('h2', { text: 'Master checklist' }),
-      h('p', { class: 'lede', text: 'Tick what this client actually does. Industry options stay on this list until you tick them. Nothing is added to the map until you press the button.' }),
+      h('h2', { text: 'Activity catalog' }),
+      h('p', { class: 'lede', text: 'Tick what this company does. Industry options stay off the map until you tick them.' }),
       (function () {
         var row = h('div', { class: 'btn-row' });
         PACKS.forEach(function (pack) {
-          row.appendChild(h('label', { class: 'meta' }, h('input', { type: 'checkbox', checked: packsOn[pack[0]] ? 'checked' : false, onchange: function (e) { packsOn[pack[0]] = e.target.checked; render(); } }), document.createTextNode(' Show ' + pack[1] + ' options')));
+          row.appendChild(h('label', { class: 'meta' }, h('input', { type: 'checkbox', checked: packsOn[pack[0]] ? 'checked' : false, onchange: function (e) { packsOn[pack[0]] = e.target.checked; render(); } }), document.createTextNode(' Show ' + pack[1])));
         });
         return row;
       })()
     ));
     var selected = 0;
     catalogRows().forEach(function (row) { if (row.level > 1 && rowVisible(row) && ticks[row.key] && !onMapKey(row.key)) selected++; });
-    CHECKLIST.forEach(function (group) {
+    allGroups().forEach(function (group) {
       var box = h('div', { class: 'group' });
-      var count = group.items.filter(function (item) { return rowVisible({ pack: item.pack || '' }); }).length + customs.filter(function (item) { return item.group === group.id; }).length;
-      box.appendChild(h('button', { type: 'button', class: 'group-head', onclick: function () { collapsed[group.id] = !collapsed[group.id]; render(); } }, document.createTextNode((collapsed[group.id] ? 'Show ' : 'Hide ') + group.name + ' (' + count + ')')));
-      if (!collapsed[group.id]) {
-        catalogRows().filter(function (row) { return row.group === group.id && row.level > 1 && rowVisible(row); }).forEach(function (row) {
-          box.appendChild(checkRow(row));
-        });
-        box.appendChild(customForm(group));
-      }
+      box.appendChild(h('h2', { text: group.name }));
+      catalogRows().filter(function (row) { return row.group === group.id && row.level > 1 && rowVisible(row); }).forEach(function (row) {
+        box.appendChild(checkRow(row));
+      });
+      box.appendChild(activityAdder(group));
       host.appendChild(box);
     });
-    host.appendChild(h('div', { class: 'btn-row' },
-      h('button', { type: 'button', class: 'btn red', id: 'addSelected', onclick: addSelected }, document.createTextNode('Add selected to Activity Map' + (selected ? ' (' + selected + ')' : '')))
+    var fnName = h('input', { type: 'text', value: newFunctionName, placeholder: 'New function', 'aria-label': 'New function', oninput: function (e) { newFunctionName = e.target.value; } });
+    host.appendChild(h('div', { class: 'card adder' },
+      fnName,
+      h('button', { type: 'button', class: 'btn', onclick: function () {
+        var label = String(newFunctionName || '').trim();
+        if (!label) { setMsg('Type a function name.'); return; }
+        extraGroups.push({ id: uid('grp'), name: label, items: [] });
+        newFunctionName = '';
+        setMsg(label + ' is in the catalog. Add activities under it.');
+        render();
+      } }, document.createTextNode('Add function'))
     ));
+    host.appendChild(h('div', { class: 'sticky', id: 'addBar' },
+      h('strong', { text: selected + ' selected' }),
+      h('button', { type: 'button', class: 'btn red', id: 'addSelected', onclick: addSelected }, document.createTextNode('Add to Activity Map'))
+    ));
+  }
+  function activityAdder(group) {
+    var draft = customDraft[group.id] || { name: '' };
+    customDraft[group.id] = draft;
+    var name = h('input', { type: 'text', value: draft.name, placeholder: 'Add an activity', 'aria-label': 'Add activity in ' + group.name, oninput: function (e) { draft.name = e.target.value; }, onkeydown: function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); addCustomActivity(group); }
+    } });
+    return h('div', { class: 'adder' }, name, h('button', { type: 'button', class: 'btn', onclick: function () { addCustomActivity(group); } }, document.createTextNode('Add activity')));
+  }
+  function addCustomActivity(group) {
+    var draft = customDraft[group.id] || {};
+    var label = String(draft.name || '').trim();
+    if (!label) { setMsg('Type the activity name.'); return; }
+    var key = uid('custom');
+    customs.push({ key: key, name: label, level: 2, group: group.id, pack: '', type: 'standalone', frequency: '', parent: 'fn:' + group.id, after: '' });
+    ticks[key] = true;
+    draft.name = '';
+    setMsg(label + ' is in the catalog and selected.');
+    render();
   }
   function checkRow(row) {
     var placed = onMapKey(row.key);
@@ -647,56 +758,21 @@
       'aria-label': row.name,
       onchange: function (e) { ticks[row.key] = e.target.checked; render(); }
     });
-    var title = h('div', { class: 'node-top' }, h('strong', { text: picked.name }));
-    if (row.pack) title.appendChild(h('span', { class: 'tag', text: packLabel(row.pack) }));
-    if (placed) title.appendChild(h('span', { class: 'meta', text: 'Already on the map' }));
-    var edits = h('div', { class: 'check-edit' });
+    var title = h('div', {}, h('strong', { text: picked.name }));
+    if (row.pack) title.appendChild(h('span', { class: 'tag', text: ' ' + packLabel(row.pack) }));
+    if (placed) title.appendChild(h('span', { class: 'meta', text: ' On the map' }));
+    var typeNode;
     if (row.level === 2) {
-      var type = optionList([['standalone', 'Standalone'], ['process', 'Process']], picked.type);
-      type.disabled = !!placed;
-      type.setAttribute('aria-label', 'Type for ' + row.name);
-      type.onchange = function () { drafts[row.key] = drafts[row.key] || {}; drafts[row.key].type = type.value; };
-      edits.appendChild(type);
-    } else edits.appendChild(h('span', { class: 'meta', text: 'Step' }));
+      typeNode = optionList([['standalone', 'Standalone'], ['process', 'Process']], picked.type);
+      typeNode.disabled = !!placed;
+      typeNode.setAttribute('aria-label', 'Type for ' + row.name);
+      typeNode.onchange = function () { drafts[row.key] = drafts[row.key] || {}; drafts[row.key].type = typeNode.value; };
+    } else typeNode = h('span', { class: 'meta', text: 'Step' });
     var freq = optionList(FREQS, picked.frequency);
     freq.disabled = !!placed;
     freq.setAttribute('aria-label', 'Frequency for ' + row.name);
     freq.onchange = function () { drafts[row.key] = drafts[row.key] || {}; drafts[row.key].frequency = freq.value; };
-    edits.appendChild(freq);
-    return h('div', { class: 'check-row' + (row.level === 3 ? ' step' : '') }, box, h('div', { class: 'check-main' }, title, edits));
-  }
-  function customForm(group) {
-    var draft = customDraft[group.id] || { name: '', level: '2', type: 'standalone', frequency: '', parent: '' };
-    customDraft[group.id] = draft;
-    var name = h('input', { type: 'text', value: draft.name, placeholder: 'Your own item', 'aria-label': 'Custom item in ' + group.name, oninput: function (e) { draft.name = e.target.value; } });
-    var level = optionList([['2', 'Activity'], ['3', 'Step']], draft.level);
-    level.setAttribute('aria-label', 'Custom level');
-    level.onchange = function () { draft.level = level.value; render(); };
-    var type = optionList([['standalone', 'Standalone'], ['process', 'Process']], draft.type);
-    type.setAttribute('aria-label', 'Custom type');
-    type.onchange = function () { draft.type = type.value; };
-    var freq = optionList(FREQS, draft.frequency);
-    freq.setAttribute('aria-label', 'Custom frequency');
-    freq.onchange = function () { draft.frequency = freq.value; };
-    var parents = [['', 'Choose the activity']];
-    catalogRows().forEach(function (row) {
-      if (row.group === group.id && row.level === 2 && rowVisible(row)) parents.push([row.key, row.name]);
-    });
-    var parent = optionList(parents, draft.parent);
-    parent.setAttribute('aria-label', 'Custom step belongs to');
-    parent.onchange = function () { draft.parent = parent.value; };
-    return h('div', { class: 'check-edit', style: 'margin-top:10px' }, name, level, draft.level === '3' ? parent : type, freq,
-      h('button', { type: 'button', class: 'btn', onclick: function () {
-        var label = String(draft.name || '').trim();
-        if (!label) { setMsg('Type a name, then put it on the list.'); return; }
-        if (draft.level === '3' && !draft.parent) { setMsg('Choose the activity this step belongs to.'); return; }
-        var key = uid('custom');
-        customs.push({ key: key, name: label, level: draft.level === '3' ? 3 : 2, group: group.id, pack: '', type: draft.level === '3' ? '' : (draft.type || 'standalone'), frequency: draft.frequency || '', parent: draft.level === '3' ? draft.parent : ('fn:' + group.id), after: '' });
-        ticks[key] = true;
-        draft.name = '';
-        setMsg(label + ' is on the checklist and selected.');
-        render();
-      } }, document.createTextNode('Put on the list')));
+    return h('div', { class: 'check-row' + (row.level === 3 ? ' step' : '') }, box, title, typeNode, freq);
   }
   function renderTree() {
     var host = document.getElementById('view');
@@ -704,8 +780,8 @@
     if (!roots.length) {
       host.appendChild(h('div', { class: 'card', id: 'empty' },
         h('h2', { text: 'Nothing on the map yet' }),
-        h('p', { class: 'lede', text: 'Tick what applies on the Checklist, then add only those. Or add a function here.' }),
-        h('button', { type: 'button', class: 'btn red', onclick: function () { addItem(null, 1); } }, document.createTextNode('Add a function'))
+        h('p', { class: 'lede', text: 'Start by picking activities from the catalog.' }),
+        h('button', { type: 'button', class: 'btn red big', onclick: function () { view = 'catalog'; render(); } }, document.createTextNode('Pick activities from the catalog'))
       ));
       return;
     }
@@ -813,18 +889,35 @@
   }
   function paintIssues() { issues = StructureCompany.validateMap(company.map.items); }
   function render() {
-    document.getElementById('companyName').value = company.company.name || '';
+    var onMap = view === 'tree' || view === 'flow' || view === 'table' || view === 'review';
+    document.body.classList.toggle('has-bar', view === 'catalog');
+    var companyField = document.querySelector('.company');
+    if (companyField) companyField.hidden = view === 'start';
+    var headerName = document.getElementById('companyName');
+    if (headerName && document.activeElement !== headerName) headerName.value = company.company.name || '';
     var nav = document.getElementById('nav');
     clear(nav);
-    VIEWS.forEach(function (pair) {
-      nav.appendChild(h('button', { type: 'button', class: view === pair[0] ? 'on' : '', onclick: function () { view = pair[0]; render(); } }, document.createTextNode(pair[1])));
+    [['start', '1', 'Company'], ['catalog', '2', 'Catalog'], ['tree', '3', 'Map']].forEach(function (step) {
+      var on = step[0] === 'start' ? view === 'start' : step[0] === 'catalog' ? view === 'catalog' : onMap;
+      nav.appendChild(h('button', { type: 'button', class: 'step-btn' + (on ? ' on' : ''), onclick: function () { view = step[0]; render(); } },
+        h('span', { class: 'k', text: 'Step ' + step[1] }),
+        document.createTextNode(step[2])
+      ));
     });
+    if (onMap && view !== 'review') {
+      var sub = h('div', { class: 'btn-row' });
+      VIEWS.forEach(function (pair) {
+        sub.appendChild(h('button', { type: 'button', class: view === pair[0] ? 'on' : '', onclick: function () { view = pair[0]; render(); } }, document.createTextNode(pair[1])));
+      });
+      nav.appendChild(sub);
+    }
     paintSetup();
     clear(document.getElementById('view'));
     if (view === 'review' && review) renderReview();
     else if (view === 'flow') renderFlow();
     else if (view === 'table') renderTable();
-    else if (view === 'checklist') renderChecklist();
+    else if (view === 'catalog') renderChecklist();
+    else if (view === 'start') renderStart();
     else renderTree();
     paintPaper();
   }
@@ -836,6 +929,7 @@
     } catch (e) { company = StructureCompany.blank(); }
     StructureCompany.normalizeMap(company);
     issues = StructureCompany.validateMap(company.map.items);
+    if (company.map.items.length) view = 'tree';
     document.getElementById('companyName').addEventListener('input', function (e) {
       company.company.name = e.target.value.trim();
       persist();
