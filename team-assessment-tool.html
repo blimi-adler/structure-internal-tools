@@ -768,12 +768,48 @@
       DB.version = 1;
     } catch (e) {}
   }
+  function publishCompanyFile() {
+    var a = active();
+    if (!a || !window.StructureCompany || !StructureCompany.rememberCompany || !StructureCompany.recallCompany) return;
+    if (!String(a.companyName || '').trim() && !(a.people || []).length && !(a.activities || []).length) return;
+    var current = StructureCompany.recallCompany();
+    var same = current && current.company && String(current.company.name || '').toLowerCase() === String(a.companyName || '').toLowerCase();
+    var company = same ? current : StructureCompany.blank();
+    company.company.name = a.companyName || '';
+    var oldById = {};
+    ((current && current.roster) || []).forEach(function (p) { if (p && p.id) oldById[p.id] = p; });
+    company.roster = (a.people || []).filter(function (p) { return p && String(p.name || '').trim(); }).map(function (p) {
+      var prev = oldById[p.id] || {};
+      return {
+        id: p.id,
+        name: p.name,
+        role: p.role || '',
+        department: p.department ? StructureCompany.canonicalFunction(p.department) : '',
+        place: prev.place || '',
+        manager: p.manager || '',
+        startDate: p.startDate || ''
+      };
+    });
+    company.activities = (a.activities || []).filter(function (act) { return act && String(act.name || '').trim(); }).map(function (act) {
+      return {
+        id: act.id,
+        name: act.name,
+        department: act.department ? StructureCompany.canonicalFunction(act.department) : '',
+        assignments: (act.assignments || []).map(function (row) {
+          return { personId: row.personId, role: row.role === 'helper' ? 'helper' : 'owner', pct: row.pct || 0 };
+        })
+      };
+    });
+    StructureCompany.normalizeMap(company, { importActivities: true });
+    StructureCompany.rememberCompany(company);
+  }
   function persistNow() {
     if (loading) return;
     clearTimeout(saveTimer);
     saveTimer = null;
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(DB));
+      publishCompanyFile();
       setSavePill('Saved', 'saved');
     } catch (e) {
       setSavePill('Not saved in this browser', 'error');
@@ -1242,11 +1278,13 @@
     persistNow();
   }
   function setImportMsg(text) { var el = document.getElementById('importMsg'); if (el) el.textContent = text || ''; }
+  var fileNote = '';
   function setFileMsg(text) {
+    fileNote = text || '';
     var el = document.getElementById('fileMsg');
-    if (el) el.textContent = text || '';
+    if (el) el.textContent = fileNote;
     var home = document.getElementById('homeMsg');
-    if (home) home.textContent = text || '';
+    if (home) home.textContent = fileNote;
   }
   function renderMap() {
     var root = document.getElementById('view-map');
@@ -1255,6 +1293,7 @@
     if (!a) return;
     var f = findings(a);
     root.appendChild(h('div', { class: 'eyebrow', text: 'Step 3 · Activity map' }));
+    if (fileNote) root.appendChild(h('p', { class: 'msg', id: 'fileMsg', text: fileNote }));
     root.appendChild(h('h2', null, 'Who owns the ', h('em', { text: 'work?' })));
     root.appendChild(h('p', { class: 'lede', text: 'Owner means this person is accountable. Helper means they do some of the work. The percent is a rough share of that person’s week, not a share of the activity.' }));
     root.appendChild(flagStrip(f));
@@ -2131,6 +2170,7 @@
     else DB.assessments.unshift(item);
     DB.activeId = item.id;
     setFileMsg('Opened a company file for ' + companyName(item) + '. People and activities came from the map.');
+    if (window.StructureCompany && StructureCompany.rememberCompany) StructureCompany.rememberCompany(c);
     show('map');
     persistNow();
   }
