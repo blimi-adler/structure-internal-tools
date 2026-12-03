@@ -393,3 +393,40 @@ Minimum that will open and show a map:
   }
 }
 ```
+
+## Activity map
+
+`activity-map.html` reads and writes the shared company file (`app` `structure-company`) through `structure-company.js`. The new block is `map`. Other tools can later store their own notes at `tools.<tool>.byItem[itemId]`. This page reserves `tools.activityMap.byItem` as an object and does not put the map itself there.
+
+```json
+{
+  "map": {
+    "version": 1,
+    "settings": { "editMode": "consultant" },
+    "items": []
+  }
+}
+```
+
+`editMode` is `consultant` (consultant only), `both` (consultant and client), or `client-review`. It is a house rule. The page cannot tell who is typing. In `client-review`, opening a returned file lists adds, changes, and retires to accept or reject.
+
+Each item:
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Stable. Rename, move, and retire do not change it. |
+| `name` | Label. |
+| `level` | `1` function, `2` activity, `3` sub-activity. |
+| `parentId` | Empty for a function. Otherwise the parent is exactly one level up. |
+| `type` | `process` or `standalone` on activities. Empty on functions and steps. |
+| `order` | Sort among siblings. |
+| `frequency` | `daily`, `weekly`, `monthly`, `quarterly`, `yearly`, `as needed`, `per job/event`, or empty. |
+| `afterId` | This item comes after another item, which may sit in a different function. |
+| `ownerNote` | Short note about who owns it. |
+| `status` | `active` or `retired`. Retired stays in the file and keeps links. |
+| `templateKey` | Set when a built-in template added the item. Empty on typed items. |
+| `notes` | Free text. Merge combines notes. |
+
+A process activity's steps use `afterId` to point at the previous step. The page shows those steps as a numbered flow.
+
+On save, the page also writes the legacy `activities` array from active level-2 items. The activity `id` is the map item `id`. `department` is the parent function's name. Assignments already stored on that id are kept. Retired items are left out of that list. Opening an older file with only `activities` builds functions from each department and keeps the activity ids.
