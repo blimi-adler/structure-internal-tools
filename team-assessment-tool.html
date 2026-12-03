@@ -2025,7 +2025,7 @@
     var a = active();
     if (!a) return;
     var payload = { app: 'structure-team-assessment', version: 2, exportedAt: new Date().toISOString(), assessment: a };
-    downloadBlob(JSON.stringify(payload, null, 2), slug(a.companyName) + '-team-assessment.json', 'application/json');
+    downloadBlob(JSON.stringify(payload, null, 2), StructureCompany.datedFileName(a.companyName, 'team-assessment'), 'application/json');
     setFileMsg('Downloaded. Keep that file if you want this assessment on another computer.');
     persistNow();
   }
@@ -2068,7 +2068,7 @@
         };
       })
     };
-    downloadBlob(JSON.stringify(payload, null, 2), slug(a.companyName) + '-owner-pack.json', 'application/json');
+    downloadBlob(JSON.stringify(payload, null, 2), StructureCompany.datedFileName(a.companyName, 'owner-pack'), 'application/json');
     setFileMsg('Downloaded the owner pack. It has the roster, the activities, and the seats. Pay, private notes, and the keep, coach, reassign, or replace call are not in it.');
     var futureMsg = document.getElementById('futureMsg');
     if (futureMsg) futureMsg.textContent = 'Downloaded the owner pack.';
