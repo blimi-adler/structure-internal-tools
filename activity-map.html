@@ -78,7 +78,7 @@
   .start-num { width: 48px; height: 48px; border-radius: 50%; background: var(--red); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 600; }
   .big { padding: 14px 18px; font-size: 16px; border-radius: 12px; }
   .sticky { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 24px; background: rgba(246,241,232,.96); border-top: 1px solid var(--line); }
-  body.has-bar .wrap { padding-bottom: 96px; }
+  body.has-bar .wrap { padding-bottom: 180px; }
   .tag { font-size: 11px; font-weight: 600; background: var(--sand); color: var(--stone); border-radius: 999px; padding: 2px 8px; }
   .org-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
   .org-scroll { overflow: auto; border: 1px solid var(--line); border-radius: 16px; background: #fff; padding: 24px 16px 32px; }
@@ -163,7 +163,8 @@
   var chartZoom = 1;
   var openId = '';
   var FN_COLORS = ['#292D30', '#A33A32', '#3E5C54', '#6B5344', '#3D4F66', '#8A5A12'];
-  var review = null;
+  var startHint = '';
+  var pendingFile = null;
   var issues = { errors: [], warnings: [] };
 
   function uid(prefix) { return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -329,7 +330,7 @@
     }
     var skipped = 0;
     rows.forEach(function (row) { if (row.level > 1 && ticks[row.key] && have[row.key]) skipped++; });
-    var added = 0;
+    var addedActs = 0, addedSteps = 0, addedFns = 0;
     [1, 2, 3].forEach(function (level) {
       rows.forEach(function (row) {
         if (row.level !== level || !needed(row.key) || have[row.key]) return;
@@ -353,16 +354,20 @@
         });
         items().push(item);
         have[row.key] = item;
-        added++;
+        if (row.level === 1) addedFns++;
+        else if (row.level === 3) addedSteps++;
+        else addedActs++;
       });
     });
     rows.forEach(function (row) {
       if (!row.after || !have[row.key] || !have[row.after] || have[row.key].afterId) return;
       have[row.key].afterId = have[row.after].id;
     });
-    var summary = added ? 'Added ' + added + ' to the map.' : 'Nothing new to add.';
+    var summary = addedActs || addedSteps || addedFns
+      ? 'Added ' + addedActs + (addedActs === 1 ? ' activity' : ' activities') + (addedSteps ? ' and ' + addedSteps + (addedSteps === 1 ? ' step' : ' steps') : '') + (addedFns ? ' (and ' + addedFns + (addedFns === 1 ? ' function' : ' functions') + ')' : '') + '.'
+      : 'Nothing new to add.';
     if (skipped) summary += ' Skipped ' + skipped + ' already on the map.';
-    view = added ? 'tree' : view;
+    view = (addedActs || addedSteps || addedFns) ? 'tree' : view;
     commit(summary);
   }
 
@@ -441,7 +446,7 @@
     }
     items().push(item);
     openId = item.id;
-    commit('Added ' + item.name + '.');
+    commit(level === 1 ? 'Added a function.' : level === 2 ? 'Added an activity.' : 'Added a step.');
   }
   function moveOrder(item, dir) {
     var siblings = items().filter(function (row) { return row.parentId === item.parentId && row.level === item.level; })
@@ -487,19 +492,41 @@
     render();
   }
   function persist() {
-    try { localStorage.setItem(KEY, JSON.stringify(company)); } catch (e) { setMsg('Could not save in this browser.'); }
+    try {
+      localStorage.setItem(KEY, JSON.stringify(company));
+      if (StructureCompany.rememberCompany) StructureCompany.rememberCompany(company);
+    } catch (e) { setMsg('Could not save in this browser.'); }
   }
-  function setMsg(text) { var el = document.getElementById('msg'); if (el) el.textContent = text || ''; }
+  function setMsg(text) {
+    var el = document.getElementById('msg');
+    if (!el) return;
+    el.textContent = text || '';
+    el.className = 'msg';
+  }
   function download() {
-    StructureCompany.normalizeMap(company);
-    issues = StructureCompany.validateMap(company.map.items);
-    if (issues.errors.length) { setMsg(issues.errors[0]); render(); return; }
-    company.app = StructureCompany.APP;
-    company.version = StructureCompany.VERSION;
-    company.exportedAt = new Date().toISOString();
-    StructureCompany.download(StructureCompany.slug(company.company.name) + '-company.json', company);
-    var extra = issues.warnings.length ? ' ' + issues.warnings.length + (issues.warnings.length === 1 ? ' warning was kept in the file.' : ' warnings were kept in the file.') : '';
-    setMsg('Downloaded the company file.' + extra);
+    try {
+      StructureCompany.normalizeMap(company);
+      issues = StructureCompany.validateMap(company.map.items);
+      if (issues.errors.length) {
+        setMsg(issues.errors[0]);
+        var bad = document.getElementById('msg');
+        if (bad) bad.className = 'msg error';
+        render();
+        return;
+      }
+      if (typeof StructureCompany.download !== 'function') throw new Error('Download is not available. Reload the page.');
+      company.app = StructureCompany.APP;
+      company.version = StructureCompany.VERSION;
+      company.exportedAt = new Date().toISOString();
+      StructureCompany.download(StructureCompany.slug(company.company.name) + '-company.json', company);
+      if (StructureCompany.rememberCompany) StructureCompany.rememberCompany(company);
+      var extra = issues.warnings.length ? ' ' + issues.warnings.length + (issues.warnings.length === 1 ? ' warning was kept in the file.' : ' warnings were kept in the file.') : '';
+      setMsg('Downloaded the company file.' + extra);
+    } catch (err) {
+      setMsg(err && err.message ? err.message : 'Could not download the file.');
+      var el = document.getElementById('msg');
+      if (el) el.className = 'msg error';
+    }
   }
   function diffMaps(current, incoming) {
     var cur = {}, inc = {};
@@ -519,24 +546,63 @@
     });
     return rows;
   }
+  function finishFile(mode) {
+    if (!pendingFile) return;
+    var info = StructureCompany.describeFile(company, pendingFile);
+    company = StructureCompany.applyFile(mode === 'replace' ? StructureCompany.blank() : company, pendingFile, mode);
+    pendingFile = null;
+    view = 'tree';
+    persist();
+    setMsg((mode === 'replace' ? 'Replaced the map with ' : 'Merged ') + info.label + ' for ' + (company.company.name || 'this company') + '.');
+    render();
+  }
   function openText(text) {
     var parsed;
     try { parsed = StructureCompany.parse(text); }
-    catch (err) { setMsg(err && err.message ? err.message : 'Could not open that file.'); return; }
-    if (company.map.settings.editMode === 'client-review' && company.map.items.length) {
+    catch (err) {
+      setMsg(err && err.message ? err.message : 'Could not open that file.');
+      var el = document.getElementById('msg');
+      if (el) el.className = 'msg error';
+      return;
+    }
+    if (company.map.settings.editMode === 'client-review' && company.map.items.length && parsed.source === 'company') {
       review = diffMaps(company.map.items, parsed.company.map.items || []);
       view = 'review';
-      setMsg(review.length ? 'Review ' + review.length + ' changes from the file. Nothing is applied until you accept it.' : 'That file matches this map. Nothing to review.');
+      setMsg('Opened a company file. Review ' + review.length + ' changes before they are applied.');
       render();
       return;
     }
-    company = StructureCompany.applyIncoming(company, parsed);
-    review = null;
-    issues = StructureCompany.validateMap(company.map.items);
-    persist();
+    var info = StructureCompany.describeFile(company, parsed);
+    if ((company.map.items || []).length && (parsed.source === 'assessment' || parsed.source === 'company' || parsed.source === 'owner-pack')) {
+      pendingFile = parsed;
+      view = 'handoff';
+      setMsg('Opened ' + info.label + '. Choose replace or merge.');
+      render();
+      return;
+    }
+    company = StructureCompany.applyFile(StructureCompany.blank(), parsed, 'replace');
+    pendingFile = null;
     view = company.map.items.length ? 'tree' : 'catalog';
-    setMsg('Opened the company file for ' + (company.company.name || 'this company') + '.');
+    persist();
+    setMsg('Opened ' + info.label + ' for ' + (company.company.name || 'this company') + '.');
     render();
+  }
+  function renderHandoff() {
+    var host = document.getElementById('view');
+    if (!pendingFile) { view = 'tree'; render(); return; }
+    var info = StructureCompany.describeFile(company, pendingFile);
+    var card = h('div', { class: 'card', id: 'handoff' },
+      h('h2', { text: 'How should this file come in?' }),
+      h('p', { text: 'This is ' + info.label + '. Replace uses the file as the map. Merge keeps what you have and matches items by id, then checklist key, then name.' })
+    );
+    card.appendChild(h('p', { text: info.updates.length ? 'Would update: ' + info.updates.slice(0, 10).join(', ') + '.' : 'No items match the current map.' }));
+    card.appendChild(h('p', { text: info.adds.length ? 'Would add: ' + info.adds.slice(0, 10).join(', ') + '.' : 'Nothing new to add.' }));
+    card.appendChild(h('div', { class: 'btn-row' },
+      h('button', { type: 'button', class: 'btn red', onclick: function () { finishFile('replace'); } }, document.createTextNode('Replace')),
+      h('button', { type: 'button', class: 'btn', onclick: function () { finishFile('merge'); } }, document.createTextNode('Merge')),
+      h('button', { type: 'button', class: 'btn', onclick: function () { pendingFile = null; view = 'tree'; setMsg('Kept the current map.'); render(); } }, document.createTextNode('Cancel'))
+    ));
+    host.appendChild(card);
   }
   function applyReview() {
     if (!review) return;
@@ -586,6 +652,33 @@
     if (issues.warnings.length) host.appendChild(h('p', { class: 'msg', text: issues.warnings.slice(0, 3).join(' ') }));
   }
 
+  function assignmentEditor(item) {
+    var box = h('div', { class: 'wide' });
+    box.appendChild(h('span', { text: 'Assignments' }));
+    var people = company.roster || [];
+    if (!people.length) {
+      box.appendChild(h('p', { class: 'meta', text: assignmentText(item) || 'No people on this file yet. Open a team assessment to bring them in.' }));
+      return box;
+    }
+    people.forEach(function (person) {
+      var current = null;
+      (item.assignments || []).forEach(function (row) { if (row.personId === person.id) current = row; });
+      var role = optionList([['', 'Not on this'], ['owner', 'Owns'], ['helper', 'Helps']], current ? current.role : '');
+      role.setAttribute('aria-label', person.name + ' role');
+      var pct = h('input', { type: 'text', value: current ? String(current.pct) : '', 'aria-label': person.name + ' percent', style: 'max-width:80px' });
+      function saveAssign() {
+        var list = (item.assignments || []).filter(function (row) { return row.personId !== person.id; });
+        if (role.value) list.push({ personId: person.id, role: role.value === 'helper' ? 'helper' : 'owner', pct: Number(pct.value) || 0 });
+        item.assignments = list;
+        StructureCompany.normalizeMap(company);
+        persist();
+      }
+      role.onchange = saveAssign;
+      pct.oninput = saveAssign;
+      box.appendChild(h('div', { class: 'adder' }, h('span', { text: person.name, style: 'min-width:120px' }), role, pct));
+    });
+    return box;
+  }
   function editor(item) {
     var box = h('div', { class: 'editor' });
     if (item.level === 2) {
@@ -627,6 +720,7 @@
     mergeSel.setAttribute('aria-label', 'Merge into');
     var mergeBtn = h('button', { type: 'button', class: 'btn', onclick: function () { var target = byId(mergeSel.value); if (target) merge(target, item); } }, document.createTextNode('Merge into the chosen item'));
     box.appendChild(h('div', { class: 'wide' }, field('Merge this into', mergeSel), mergeBtn));
+    if (item.level === 2) box.appendChild(assignmentEditor(item));
     box.appendChild(h('label', { class: 'field wide' }, h('span', { text: 'Notes' }), h('textarea', { text: item.notes, 'aria-label': 'Notes', oninput: function (e) { item.notes = e.target.value; persist(); } })));
     box.appendChild(h('div', { class: 'btn-row wide' },
       item.status === 'retired'
@@ -639,9 +733,14 @@
   function node(item) {
     if (hidden(item)) return null;
     var card = h('div', { class: 'node level-' + item.level + (item.status === 'retired' ? ' retired' : '') });
-    var name = h('input', { type: 'text', value: item.name, 'aria-label': 'Name', oninput: function (e) { item.name = e.target.value; persist(); } });
+    var name = h('input', { type: 'text', value: item.name, 'aria-label': 'Name', oninput: function (e) {
+      item.name = e.target.value;
+      persist();
+      var msg = document.getElementById('msg');
+      if (msg && msg.textContent.indexOf('Added') === 0) setMsg('');
+    } });
     var bits = [item.level === 1 ? 'Function' : item.level === 2 ? (item.type === 'process' ? 'Process' : 'Activity') : 'Step'];
-    if (item.frequency) bits.push(freqLabel(item.frequency));
+    if (item.level === 2) bits.push(assignmentText(item) || 'No one assigned');
     if (item.afterId && byId(item.afterId)) bits.push('After ' + (byId(item.afterId).name || 'another item'));
     if (item.status === 'retired') bits.push('Retired');
     card.appendChild(h('div', { class: 'node-top' }, name,
@@ -670,6 +769,15 @@
     }
     return card;
   }
+  function assignmentText(item) {
+    var rows = item.assignments || [];
+    if (!rows.length) return '';
+    return rows.map(function (row) {
+      var person = null;
+      (company.roster || []).forEach(function (p) { if (p.id === row.personId) person = p; });
+      return (person ? person.name : 'A person') + (row.role === 'helper' ? ' helps ' : ' owns ') + row.pct + '%';
+    }).join(', ');
+  }
   function renderStart() {
     var host = document.getElementById('view');
     var name = h('input', { id: 'startName', type: 'text', value: company.company.name || '', placeholder: 'Company name', 'aria-label': 'Company name', oninput: function (e) {
@@ -686,13 +794,20 @@
         h('div', { style: 'margin:10px 0' }, name),
         h('div', { class: 'btn-row' },
           h('button', { type: 'button', class: 'btn red big', id: 'startCompany', onclick: function () {
-            if (!company.company.name) { setMsg('Type the company name first.'); return; }
+            if (!String(company.company.name || '').trim()) {
+              startHint = 'Type a company name, then start.';
+              setMsg(startHint);
+              render();
+              return;
+            }
+            startHint = '';
             view = 'catalog';
             setMsg('Now pick the activities.');
             render();
           } }, document.createTextNode('Start this company')),
           h('button', { type: 'button', class: 'btn big', onclick: function () { document.getElementById('file').click(); } }, document.createTextNode('Open a saved file'))
-        )
+        ),
+        startHint ? h('p', { class: 'msg error', text: startHint }) : null
       )
     ));
     host.appendChild(h('div', { class: 'card start-card' },
@@ -729,11 +844,14 @@
     catalogRows().forEach(function (row) { if (row.level > 1 && rowVisible(row) && ticks[row.key] && !onMapKey(row.key)) selected++; });
     allGroups().forEach(function (group) {
       var box = h('div', { class: 'group' });
-      box.appendChild(h('h2', { text: group.name }));
-      catalogRows().filter(function (row) { return row.group === group.id && row.level > 1 && rowVisible(row); }).forEach(function (row) {
-        box.appendChild(checkRow(row));
-      });
-      box.appendChild(activityAdder(group));
+      var open = !collapsed[group.id];
+      box.appendChild(h('button', { type: 'button', class: 'group-head', onclick: function () { collapsed[group.id] = !collapsed[group.id]; render(); } }, document.createTextNode((open ? 'Hide ' : 'Show ') + group.name)));
+      if (open) {
+        catalogRows().filter(function (row) { return row.group === group.id && row.level > 1 && rowVisible(row); }).forEach(function (row) {
+          box.appendChild(checkRow(row));
+        });
+        box.appendChild(activityAdder(group));
+      }
       host.appendChild(box);
     });
     var fnName = h('input', { type: 'text', value: newFunctionName, placeholder: 'New function', 'aria-label': 'New function', oninput: function (e) { newFunctionName = e.target.value; } });
@@ -790,12 +908,15 @@
       typeNode = optionList([['standalone', 'Standalone'], ['process', 'Process']], picked.type);
       typeNode.disabled = !!placed;
       typeNode.setAttribute('aria-label', 'Type for ' + row.name);
-      typeNode.onchange = function () { drafts[row.key] = drafts[row.key] || {}; drafts[row.key].type = typeNode.value; };
+      typeNode.onchange = function () { drafts[row.key] = drafts[row.key] || {}; drafts[row.key].type = typeNode.value; render(); };
     } else typeNode = h('span', { class: 'meta', text: 'Step' });
-    var freq = optionList(FREQS, picked.frequency);
-    freq.disabled = !!placed;
-    freq.setAttribute('aria-label', 'Frequency for ' + row.name);
-    freq.onchange = function () { drafts[row.key] = drafts[row.key] || {}; drafts[row.key].frequency = freq.value; };
+    var freq = null;
+    if (row.level === 2 && picked.type !== 'process') {
+      freq = optionList(FREQS, picked.frequency);
+      freq.disabled = !!placed;
+      freq.setAttribute('aria-label', 'Frequency for ' + row.name);
+      freq.onchange = function () { drafts[row.key] = drafts[row.key] || {}; drafts[row.key].frequency = freq.value; };
+    }
     return h('div', { class: 'check-row' + (row.level === 3 ? ' step' : '') }, box, title, typeNode, freq);
   }
   function subsOf(act) {
@@ -831,6 +952,8 @@
         head.appendChild(document.createTextNode(act.name || 'Activity'));
         if (subs.length && !forPrint) head.appendChild(h('span', { class: 'meta', text: open ? '  Hide' : '  Show' }));
         if (act.frequency) head.appendChild(h('span', { class: 'org-freq', text: freqLabel(act.frequency) }));
+        var who = assignmentText(act);
+        if (who) head.appendChild(h('span', { class: 'org-freq', text: who }));
         box.appendChild(head);
         if (subs.length && (open || forPrint)) {
           var branch = h('div', { class: 'org-sub' });
@@ -1026,8 +1149,16 @@
     else if (view === 'flow') renderFlow();
     else if (view === 'table') renderTable();
     else if (view === 'catalog') renderChecklist();
+    else if (view === 'handoff') renderHandoff();
     else if (view === 'start') renderStart();
     else renderTree();
+    if (view !== 'start') {
+      document.getElementById('view').appendChild(h('div', { class: 'card', id: 'nextStep' },
+        h('h3', { text: 'Next step' }),
+        h('p', { text: 'Team Assessment is next. Download the company file, then use Open a saved file on that page.' }),
+        h('p', {}, h('a', { href: 'team-assessment-tool.html', text: 'Open Team Assessment' }))
+      ));
+    }
     paintPaper();
   }
 
