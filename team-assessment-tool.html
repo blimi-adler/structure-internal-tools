@@ -272,6 +272,12 @@
         <button type="button" class="btn-secondary" id="loadSampleBtn" onclick="loadSample()">Load a sample client</button>
         <button type="button" class="btn-secondary" onclick="document.getElementById('openFile').click()">Open a saved file</button>
       </div>
+      <p class="msg" id="homeMsg"></p>
+      <div class="card" id="nextStep">
+        <h3>Next step</h3>
+        <p>Systems &amp; AI Review comes after this. Download this assessment, then open that file there.</p>
+        <p><a href="https://blimi-adler.github.io/pivotyestools/systems-ai-review.html">Open Systems &amp; AI Review</a></p>
+      </div>
       <div class="card" id="savedCard">
         <h3>Pick up where you left off</h3>
         <p class="hint">Each client stays on this browser. Open one to continue, or download a copy if you want it on another computer.</p>
@@ -305,6 +311,7 @@
   </div>
 </div>
 <input class="file-input" type="file" id="openFile" accept="application/json,.json" onchange="onOpenFile(this)">
+<script src="structure-company.js"></script>
 <script>
 (function () {
   var STORE_KEY = 'structure.teamAssessment.v1';
@@ -1235,7 +1242,12 @@
     persistNow();
   }
   function setImportMsg(text) { var el = document.getElementById('importMsg'); if (el) el.textContent = text || ''; }
-  function setFileMsg(text) { var el = document.getElementById('fileMsg'); if (el) el.textContent = text || ''; }
+  function setFileMsg(text) {
+    var el = document.getElementById('fileMsg');
+    if (el) el.textContent = text || '';
+    var home = document.getElementById('homeMsg');
+    if (home) home.textContent = text || '';
+  }
   function renderMap() {
     var root = document.getElementById('view-map');
     var a = active();
@@ -2058,6 +2070,10 @@
         show('self');
         return;
       }
+      if (data && (data.app === 'structure-company' || (data.company && (data.map || Array.isArray(data.activities))))) {
+        importCompanyIntoAssessment(data);
+        return;
+      }
       var list = [];
       if (data && data.assessment && (data.assessment.people || data.assessment.activities || data.assessment.companyName)) list = [data.assessment];
       else if (data && Array.isArray(data.assessments)) list = data.assessments;
@@ -2074,7 +2090,7 @@
         last = item;
       });
       DB.activeId = last.id;
-      setFileMsg('Opened ' + companyName(last) + '.');
+      setFileMsg('Opened a team assessment for ' + companyName(last) + '.');
       show('map');
       persistNow();
     } catch (err) {
@@ -2082,9 +2098,41 @@
         ? 'That file is a performance evaluation. This page opens team assessments.'
         : 'That file is not a team assessment this page can open.';
       setFileMsg(msg);
-      var homeMsg = document.getElementById('fileMsg');
-      if (homeMsg) homeMsg.textContent = msg;
     }
+  }
+  function importCompanyIntoAssessment(data) {
+    var parsed;
+    try { parsed = StructureCompany.parse(data); }
+    catch (err) {
+      setFileMsg(err && err.message ? err.message : 'Could not open that company file.');
+      return;
+    }
+    var c = parsed.company;
+    var people = (c.roster || []).map(function (p) {
+      return blankPerson({ id: p.id, name: p.name, role: p.role, department: StructureCompany.canonicalFunction(p.department), manager: p.manager, startDate: p.startDate });
+    });
+    var activities = (c.activities || []).map(function (act) {
+      var row = blankActivity(act.name, StructureCompany.canonicalFunction(act.department));
+      row.id = act.id;
+      row.assignments = (act.assignments || []).map(function (as) {
+        return { personId: as.personId, role: as.role === 'helper' ? 'helper' : 'owner', pct: as.pct || 0 };
+      });
+      return row;
+    });
+    var item = normalizeAssessment({
+      id: (c.company && c.company.id) || uid('a'),
+      companyName: (c.company && c.company.name) || '',
+      people: people,
+      activities: activities
+    });
+    var idx = -1;
+    DB.assessments.forEach(function (existing, i) { if (existing.id === item.id) idx = i; });
+    if (idx >= 0) DB.assessments[idx] = item;
+    else DB.assessments.unshift(item);
+    DB.activeId = item.id;
+    setFileMsg('Opened a company file for ' + companyName(item) + '. People and activities came from the map.');
+    show('map');
+    persistNow();
   }
   function downloadTemplate() {
     var csv = '\uFEFFName,Role,Department,Manager,Pay,Start date\r\nJordan Lee,Operations Manager,Production,Dana Okonkwo,72000,2021-04-12\r\n';

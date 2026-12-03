@@ -1,4 +1,6 @@
-/* Shared company file for the structure people tools.
+/* Shared company file for the structure tools.
+   Twin file: this copy must stay identical in structure-internal-tools and pivotyestools.
+   Library version: 2026-12-03.2
    A browser opens and saves a JSON file. Nothing is uploaded.
    The owner pack and the team assessment are read here.
    Pay, private notes, and keep/coach/reassign/replace never enter the roster. */
@@ -9,6 +11,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   var APP = 'structure-company';
   var VERSION = 1;
+  var LIB = '2026-12-03.2';
+  var COMPANY_KEY = 'structure.company.v1';
   var ROSTER_KEYS = ['id', 'name', 'role', 'department', 'manager', 'startDate'];
 
   function uid(prefix) {
@@ -68,8 +72,57 @@
       ownerNote: text(raw.ownerNote),
       status: text(raw.status) === 'retired' ? 'retired' : 'active',
       templateKey: text(raw.templateKey),
-      notes: text(raw.notes)
+      notes: text(raw.notes),
+      assignments: copyAssignments(raw.assignments)
     };
+  }
+
+  function copyAssignments(list) {
+    return (Array.isArray(list) ? list : []).map(function (row) {
+      return {
+        personId: text(row && row.personId),
+        role: text(row && row.role) === 'helper' ? 'helper' : 'owner',
+        pct: num(row && row.pct)
+      };
+    }).filter(function (row) { return row.personId; });
+  }
+
+  var FUNCTION_ALIASES = {
+    'operations': 'Operations',
+    'operations field': 'Operations',
+    'field': 'Operations',
+    'field operations': 'Operations',
+    'pm': 'Operations',
+    'purchasing': 'Operations',
+    'general': 'Operations',
+    'sales': 'Sales',
+    'estimating': 'Sales',
+    'marketing': 'Marketing',
+    'finance': 'Finance',
+    'hr': 'HR',
+    'admin': 'HR',
+    'admin hr': 'HR',
+    'people': 'HR',
+    'people hr': 'HR',
+    'people management': 'HR',
+    'people and management': 'HR',
+    'it': 'HR',
+    'leadership': 'Leadership'
+  };
+  var ACTIVITY_ALIASES = {
+    'invoicing': 'send the invoice',
+    'invoice': 'send the invoice',
+    'invoice the job': 'send the invoice',
+    'invoice the visit': 'send the invoice'
+  };
+  function canonicalFunction(name) {
+    var key = norm(name);
+    if (FUNCTION_ALIASES[key]) return FUNCTION_ALIASES[key];
+    return text(name) || 'Operations';
+  }
+  function activityNameKey(name) {
+    var key = norm(name);
+    return ACTIVITY_ALIASES[key] || key;
   }
 
   function blankMap() {
@@ -81,7 +134,7 @@
     var byName = {};
     (activities || []).forEach(function (act) {
       if (!act || !text(act.name)) return;
-      var dept = text(act.department) || 'General';
+      var dept = canonicalFunction(text(act.department) || 'Operations');
       if (!byName[dept]) {
         byName[dept] = [];
         groups.push(dept);
@@ -104,7 +157,8 @@
           parentId: fid,
           type: 'standalone',
           order: ai,
-          status: 'active'
+          status: 'active',
+          assignments: act.assignments
         }));
       });
     });
@@ -121,11 +175,12 @@
       if (item.level !== 2 || item.status === 'retired' || !item.name) return;
       var parent = byId[item.parentId];
       var old = prev[item.id];
+      var assigns = (item.assignments && item.assignments.length) ? item.assignments : ((old && old.assignments) || []);
       rows.push(activity({
         id: item.id,
         name: item.name,
-        department: parent ? parent.name : (old && old.department) || '',
-        assignments: old && old.assignments || []
+        department: parent ? canonicalFunction(parent.name) : (old && old.department) || '',
+        assignments: assigns
       }));
     });
     return rows;
@@ -147,25 +202,163 @@
       var have = {};
       items.forEach(function (item) { have[item.id] = true; });
       (company.activities || []).forEach(function (act) {
-        if (!act || !act.id || have[act.id] || !text(act.name)) return;
-        var dept = text(act.department) || 'General';
+        if (!act || !act.id || !text(act.name)) return;
+        var nameHit = null;
+        items.forEach(function (item) {
+          if (item.level === 2 && activityNameKey(item.name) === activityNameKey(act.name)) nameHit = item;
+        });
+        if (have[act.id] || nameHit) {
+          var target = have[act.id] ? null : nameHit;
+          items.forEach(function (item) { if (item.id === act.id) target = item; });
+          if (!target) target = nameHit;
+          if (target && act.assignments && act.assignments.length && !(target.assignments && target.assignments.length)) {
+            target.assignments = copyAssignments(act.assignments);
+          }
+          have[act.id] = true;
+          return;
+        }
+        var dept = canonicalFunction(text(act.department) || 'Operations');
         var parent = null;
-        items.forEach(function (item) { if (item.level === 1 && item.name === dept) parent = item; });
+        items.forEach(function (item) { if (item.level === 1 && canonicalFunction(item.name) === dept) parent = item; });
         if (!parent) {
           parent = mapItem({ id: 'fn_' + slug(dept).replace(/-/g, '_'), name: dept, level: 1, order: items.length, status: 'active' });
           items.push(parent);
           have[parent.id] = true;
         }
-        items.push(mapItem({ id: act.id, name: act.name, level: 2, parentId: parent.id, type: 'standalone', order: 0, status: 'active' }));
+        items.push(mapItem({ id: act.id, name: act.name, level: 2, parentId: parent.id, type: 'standalone', order: 0, status: 'active', assignments: act.assignments }));
         have[act.id] = true;
       });
     }
+    items = canonicalizeFunctions(items);
     company.map = { version: 1, items: items, settings: mapSettings(raw.settings) };
     company.activities = legacyActivities(items, company.activities);
     company.tools = company.tools || {};
     if (!company.tools.activityMap || typeof company.tools.activityMap !== 'object') company.tools.activityMap = { byItem: {} };
     if (!company.tools.activityMap.byItem || typeof company.tools.activityMap.byItem !== 'object') company.tools.activityMap.byItem = {};
     return company;
+  }
+
+  function canonicalizeFunctions(items) {
+    var keeper = {};
+    var redirect = {};
+    items.forEach(function (item) {
+      if (item.level !== 1) return;
+      item.name = canonicalFunction(item.name);
+      if (!keeper[item.name]) keeper[item.name] = item;
+      else redirect[item.id] = keeper[item.name].id;
+    });
+    items.forEach(function (item) {
+      if (redirect[item.parentId]) item.parentId = redirect[item.parentId];
+    });
+    return items.filter(function (item) { return !redirect[item.id]; });
+  }
+
+  function findMapMatch(items, incoming) {
+    var byId = null, byKey = null, byName = null;
+    var nameKey = activityNameKey(incoming.name);
+    items.forEach(function (item) {
+      if (incoming.id && item.id === incoming.id) byId = item;
+      if (!byKey && incoming.templateKey && item.templateKey && item.templateKey === incoming.templateKey) byKey = item;
+      if (!byName && item.level === incoming.level && activityNameKey(item.name) === nameKey) byName = item;
+    });
+    return byId || byKey || byName;
+  }
+
+  function keepExtra(base, raw) {
+    if (!raw || typeof raw !== 'object') return;
+    var known = { app: 1, version: 1, exportedAt: 1, company: 1, roster: 1, activities: 1, seats: 1, map: 1, tools: 1, id: 1, companyName: 1, name: 1, people: 1, assessment: 1, sessions: 1, session: 1, employees: 1, sampleKey: 1 };
+    Object.keys(raw).forEach(function (key) {
+      if (!known[key] && raw[key] != null) base[key] = clone(raw[key]);
+    });
+  }
+
+  function rememberCompany(company) {
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem(COMPANY_KEY, JSON.stringify(company)); } catch (e) {}
+  }
+  function recallCompany() {
+    try {
+      if (typeof localStorage === 'undefined') return null;
+      var raw = localStorage.getItem(COMPANY_KEY);
+      if (!raw) return null;
+      return parse(raw).company;
+    } catch (e) { return null; }
+  }
+
+  function fileLabel(source) {
+    if (source === 'assessment') return 'a team assessment';
+    if (source === 'company') return 'a company file';
+    if (source === 'owner-pack') return 'an owner pack';
+    if (source === 'roles') return 'an open-seat list';
+    if (source === 'performance') return 'a performance review';
+    return 'a file';
+  }
+
+  function describeFile(current, parsed) {
+    var incoming = parsed.company;
+    var items = (current && current.map && current.map.items) || [];
+    var adds = [], updates = [];
+    (incoming.map.items || []).forEach(function (raw) {
+      if (!raw || raw.level === 1 || !text(raw.name)) return;
+      var match = findMapMatch(items, raw);
+      if (match) updates.push(raw.name);
+      else adds.push(raw.name);
+    });
+    return { source: parsed.source, label: fileLabel(parsed.source), adds: adds, updates: updates };
+  }
+
+  function applyFile(current, parsed, mode) {
+    if (mode !== 'merge' || !current || !current.map || !(current.map.items || []).length) {
+      var replaced = clone(parsed.company);
+      keepExtra(replaced, parsed.company);
+      replaced.app = APP;
+      replaced.version = VERSION;
+      return normalizeMap(replaced, { importActivities: true });
+    }
+    var next = clone(current);
+    var incoming = parsed.company;
+    if (incoming.company && incoming.company.name) next.company.name = incoming.company.name;
+    next.roster = mergeRoster(next.roster, incoming.roster);
+    if ((incoming.seats || []).length) next.seats = incoming.seats;
+    next.tools = Object.assign({}, next.tools || {}, incoming.tools || {});
+    var items = next.map.items;
+    (incoming.map.items || []).forEach(function (raw) {
+      var inc = mapItem(raw);
+      if (!inc.name) return;
+      if (inc.level === 1) inc.name = canonicalFunction(inc.name);
+      var match = findMapMatch(items, inc);
+      if (match) {
+        if (inc.assignments && inc.assignments.length) match.assignments = inc.assignments;
+        if (inc.notes && !match.notes) match.notes = inc.notes;
+        if (inc.frequency && !match.frequency) match.frequency = inc.frequency;
+        if (inc.type === 'process') match.type = 'process';
+        if (inc.level === 1) match.name = canonicalFunction(match.name);
+        return;
+      }
+      if (inc.level === 1) return;
+      if (inc.level === 2) {
+        var parentName = 'Operations';
+        (incoming.map.items || []).forEach(function (row) { if (row && row.id === inc.parentId) parentName = canonicalFunction(row.name); });
+        var parent = null;
+        items.forEach(function (item) { if (!parent && item.level === 1 && canonicalFunction(item.name) === parentName) parent = item; });
+        if (!parent) {
+          parent = mapItem({ id: 'fn_' + slug(parentName).replace(/-/g, '_'), name: parentName, level: 1, order: items.length, status: 'active' });
+          items.push(parent);
+        }
+        inc.parentId = parent.id;
+        items.push(inc);
+        return;
+      }
+      var parentRaw = null;
+      (incoming.map.items || []).forEach(function (row) { if (row && row.id === inc.parentId) parentRaw = row; });
+      var parentMatch = parentRaw ? findMapMatch(items, parentRaw) : null;
+      if (parentMatch) {
+        inc.parentId = parentMatch.id;
+        items.push(inc);
+      }
+    });
+    next.app = APP;
+    next.version = VERSION;
+    return normalizeMap(next, { importActivities: true });
   }
 
   function validateMap(items) {
@@ -310,6 +503,7 @@
     base.tools = tools || {};
     base.map = raw && raw.map && typeof raw.map === 'object' ? raw.map : blankMap();
     base.exportedAt = text(raw && raw.exportedAt);
+    keepExtra(base, raw);
     return normalizeMap(base, { importActivities: true });
   }
 
@@ -464,6 +658,7 @@
       next.map = incoming.map || next.map;
       next.tools = incoming.tools || {};
       applyBrand(next.company, readBrand(incoming.company));
+      keepExtra(next, incoming);
     } else if (parsed.source === 'owner-pack' || parsed.source === 'assessment') {
       next.activities = incoming.activities;
       next.seats = incoming.seats;
@@ -649,7 +844,8 @@
 
   function css() {
     return [
-      '.sc-bar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 22px;background:rgba(246,241,232,.94);backdrop-filter:blur(12px);border-bottom:1px solid #E3D9CA;font-family:"DM Sans",Arial,sans-serif;color:#292D30}',
+      '.sc-sticky{position:sticky;top:0;z-index:40;background:#F6F1E8}',
+      '.sc-bar{position:relative;z-index:1;display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 22px;background:rgba(246,241,232,.94);backdrop-filter:blur(12px);border-bottom:1px solid #E3D9CA;font-family:"DM Sans",Arial,sans-serif;color:#292D30}',
       '.sc-mark{height:22px;width:auto;display:block}',
       '.sc-tool{font-size:14px;font-weight:600;letter-spacing:-0.01em;white-space:nowrap}',
       '.sc-spacer{flex:1}',
@@ -674,15 +870,15 @@
       '.sc-logo-col img{height:36px;width:auto;max-width:88px;object-fit:contain;background:#F6F1E8;border:1px solid #E3D9CA;border-radius:8px}',
       '.sc-brand-note{flex-basis:100%;margin:0;font-size:12px;color:#6B6560}',
       'body.sc-ready .site-header{display:none}',
-      '@media(max-width:800px){.sc-bar{flex-wrap:wrap;padding:10px 16px}.sc-tool{order:3;width:100%}.sc-company input{width:140px}}',
-      '@media print{html,body{background:#fff !important}h1 em,.screen-title em{color:#292D30 !important}.sc-bar,.sc-sub,.sc-brand,body.sc-ready .site-header,.ph-logo,.ph-title,.print-header > img{display:none !important}.print-header{display:block !important;background:transparent !important;border:0 !important;padding:0 !important;margin:0 0 12px !important}.sc-letterhead{display:block !important}}'
+      '@media(max-width:900px){.sc-sticky{position:static}.sc-bar{flex-wrap:wrap;min-height:0;padding:8px 12px;gap:8px}.sc-tool{font-size:13px}.sc-btn{padding:6px 10px;font-size:12px}.sc-company input{width:120px;padding:6px 8px}}',
+      '@media print{html,body{background:#fff !important}h1 em,.screen-title em{color:#292D30 !important}.sc-sticky,.sc-bar,.sc-sub,.sc-brand,body.sc-ready .site-header,.ph-logo,.ph-title,.print-header > img{display:none !important}.print-header{display:block !important;background:transparent !important;border:0 !important;padding:0 !important;margin:0 0 12px !important}.sc-letterhead{display:block !important}}'
     ].join('');
   }
 
   function mount(options) {
     if (typeof document === 'undefined') return null;
     options = options || {};
-    var state = blank();
+    var state = recallCompany() || blank();
     if (!document.getElementById('sc-style')) {
       var style = document.createElement('style');
       style.id = 'sc-style';
@@ -697,7 +893,7 @@
       '<a href="index.html" aria-label="All tools"><img class="sc-mark" src="structure-wordmark.png" alt="structure"></a>' +
       '<div class="sc-tool"></div>' +
       '<div class="sc-spacer"></div>' +
-      '<label class="sc-company"><span>Company</span><input type="text" aria-label="Company name" placeholder="Company name"></label>' +
+      '<label class="sc-company"><span>Company name</span><input type="text" aria-label="Company name" placeholder="Company name"></label>' +
       '<button type="button" class="sc-btn" data-sc="brand">Company branding</button>' +
       '<button type="button" class="sc-btn" data-sc="open">Open</button>' +
       '<button type="button" class="sc-btn primary" data-sc="save">Save company file</button>' +
@@ -717,7 +913,8 @@
       '<label>Phone<input type="text" data-sc="phone"></label>' +
       '<label>Email<input type="email" data-sc="email"></label>' +
       '<label>Website<input type="text" data-sc="website"></label>' +
-      '<p class="sc-brand-note">This letterhead is what candidates and employees see on printed documents. The structure mark stays on this screen.</p>';
+      '<p class="sc-brand-note"></p>';
+    brand.querySelector('.sc-brand-note').textContent = options.brandNote || 'This letterhead is what candidates and employees see on printed documents. The structure mark stays on this screen.';
 
     var sub = document.createElement('div');
     sub.className = 'sc-sub';
@@ -727,9 +924,12 @@
     var pick = sub.querySelector('select');
     var useBtn = sub.querySelector('.sc-btn');
 
-    document.body.insertBefore(sub, document.body.firstChild);
-    document.body.insertBefore(brand, document.body.firstChild);
-    document.body.insertBefore(bar, document.body.firstChild);
+    var sticky = document.createElement('div');
+    sticky.className = 'sc-sticky';
+    sticky.appendChild(bar);
+    sticky.appendChild(brand);
+    sticky.appendChild(sub);
+    document.body.insertBefore(sticky, document.body.firstChild);
 
     function paintBrand() {
       activeCompany = state.company;
@@ -763,12 +963,16 @@
     brandBtn.addEventListener('click', function () {
       brand.classList.toggle('on');
     });
+    function emitBrand() {
+      if (typeof options.onBrand === 'function') options.onBrand(state.company);
+    }
     brand.addEventListener('input', function (event) {
       var key = event.target.getAttribute('data-sc');
       if (BRAND_KEYS.indexOf(key) < 0) return;
       state.company[key] = event.target.value.trim();
       activeCompany = state.company;
       paintPrintLetterhead();
+      emitBrand();
     });
     brand.querySelector('[data-sc="logo"]').addEventListener('click', function () {
       brand.querySelector('[data-sc="logo-file"]').click();
@@ -776,6 +980,7 @@
     brand.querySelector('[data-sc="clear-logo"]').addEventListener('click', function () {
       state.company.logo = '';
       paintBrand();
+      emitBrand();
     });
     brand.querySelector('[data-sc="logo-file"]').addEventListener('change', function (event) {
       var file = event.target.files && event.target.files[0];
@@ -784,6 +989,7 @@
       downscaleLogo(file).then(function (url) {
         state.company.logo = url;
         paintBrand();
+        emitBrand();
         setMessage('Logo added. Save the company file to keep it.');
       }).catch(function (err) {
         setMessage(err && err.message ? err.message : 'Could not use that logo.');
@@ -827,6 +1033,7 @@
         try {
           var parsed = parse(String(reader.result || ''));
           state = applyIncoming(state, parsed);
+          rememberCompany(state);
           nameInput.value = state.company.name || '';
           paintBrand();
           setMessage(sourceNote(parsed.source, parsed.company));
@@ -858,8 +1065,14 @@
       if (typeof options.toolData === 'function') state.tools[options.tool] = options.toolData(state) || {};
       var copy = clone(state);
       if (options.tool !== 'pay') delete copy.tools.pay;
-      download(slug(copy.company.name) + '-company.json', copy);
-      var extra = options.tool === 'pay'
+      rememberCompany(copy);
+      var filename = slug(copy.company.name) + '-company.json';
+      if (typeof options.fileName === 'function') filename = options.fileName(copy) || filename;
+      download(filename, copy);
+      if (typeof options.onSave === 'function') options.onSave(copy);
+      var extra = typeof options.saveNote === 'string'
+        ? options.saveNote
+        : options.tool === 'pay'
         ? ' Pay stays in this file. The other tools leave it out when they save.'
         : options.tool === 'systems'
         ? ' The systems summary is in this file. Download the full review from the tool when you need every step. Pay is not in this copy.'
@@ -874,22 +1087,45 @@
       get: function () { return state; },
       set: function (next) {
         state = next || blank();
+        rememberCompany(state);
         nameInput.value = state.company.name || '';
         paintBrand();
         renderPick();
-      }
+      },
+      patch: function (partial) {
+        partial = partial || {};
+        if (partial.name != null) {
+          state.company.name = partial.name;
+          if (nameInput.value !== partial.name) nameInput.value = partial.name;
+        }
+        BRAND_KEYS.forEach(function (key) {
+          if (partial[key] != null) state.company[key] = partial[key];
+        });
+        activeCompany = state.company;
+        rememberCompany(state);
+        paintBrand();
+        paintPrintLetterhead();
+      },
+      clearNotice: function () { setMessage(''); }
     };
   }
 
   return {
     APP: APP,
     VERSION: VERSION,
+    LIB: LIB,
     blank: blank,
     parse: parse,
     applyIncoming: applyIncoming,
     normalizeMap: normalizeMap,
     validateMap: validateMap,
     mapItem: mapItem,
+    download: download,
+    rememberCompany: rememberCompany,
+    recallCompany: recallCompany,
+    canonicalFunction: canonicalFunction,
+    describeFile: describeFile,
+    applyFile: applyFile,
     person: person,
     activitiesForPerson: activitiesForPerson,
     openSeats: openSeats,

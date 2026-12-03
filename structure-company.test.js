@@ -22,7 +22,7 @@ var sched = parsed.company.map.items.filter(function (item) { return item.id ===
 assert.ok(sched);
 assert.strictEqual(sched.level, 2);
 var parent = parsed.company.map.items.filter(function (item) { return item.id === sched.parentId; })[0];
-assert.strictEqual(parent.name, 'Operations/Field');
+assert.strictEqual(parent.name, 'Operations');
 assert.strictEqual(parent.level, 1);
 
 parsed.company.map.items.forEach(function (item) { if (item.id === 'act_sched') item.name = 'Weekly schedule'; });
@@ -44,5 +44,13 @@ assert.strictEqual(warn.errors.length, 0);
 
 var round = sc.parse(JSON.stringify(parsed.company));
 assert.strictEqual(round.company.map.items.filter(function (item) { return item.id === 'act_sched'; })[0].name, 'Weekly schedule');
+
+assert.strictEqual(typeof sc.download, 'function');
+assert.strictEqual(sc.LIB, '2026-12-03.2');
+var withExtra = sc.parse({ app: 'structure-company', company: { name: 'Sample Company' }, roster: [], activities: [], seats: [], map: { version: 1, items: [{ id: 'fn1', name: 'Operations', level: 1, order: 0, status: 'active' }, { id: 'act1', name: 'Scheduling', level: 2, parentId: 'fn1', type: 'process', frequency: 'daily', order: 0, status: 'active', notes: 'Keep the board', assignments: [{ personId: 'p1', role: 'owner', pct: 50 }] }, { id: 'step1', name: 'Text the customer on the way', level: 3, parentId: 'act1', order: 0, status: 'active' }], settings: { editMode: 'both' } }, customFlag: { keep: true } });
+assert.strictEqual(withExtra.company.customFlag.keep, true);
+assert.strictEqual(withExtra.company.map.settings.editMode, 'both');
+assert.strictEqual(withExtra.company.map.items.filter(function (item) { return item.name === 'Text the customer on the way'; }).length, 1);
+assert.strictEqual(withExtra.company.activities[0].assignments[0].pct, 50);
 
 console.log('structure-company map tests passed');
