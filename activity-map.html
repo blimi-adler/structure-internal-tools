@@ -80,6 +80,26 @@
   .sticky { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 24px; background: rgba(246,241,232,.96); border-top: 1px solid var(--line); }
   body.has-bar .wrap { padding-bottom: 96px; }
   .tag { font-size: 11px; font-weight: 600; background: var(--sand); color: var(--stone); border-radius: 999px; padding: 2px 8px; }
+  .org-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .org-scroll { overflow: auto; border: 1px solid var(--line); border-radius: 16px; background: #fff; padding: 24px 16px 32px; }
+  .org { display: flex; flex-direction: column; align-items: center; min-width: max-content; }
+  .org-company { background: #fff; border: 2px solid var(--ink); border-radius: 10px; padding: 12px 28px; font-weight: 600; font-size: 18px; text-align: center; }
+  .org-stem { width: 2px; height: 20px; background: var(--ink); }
+  .org-row { display: flex; align-items: flex-start; }
+  .org-col { width: 210px; padding: 0 8px; display: flex; flex-direction: column; align-items: center; position: relative; }
+  .org-col::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--ink); }
+  .org-col:first-child::before { left: 50%; }
+  .org-col:last-child::before { right: 50%; }
+  .org-col:only-child::before { display: none; }
+  .org-drop { width: 2px; height: 16px; background: var(--ink); }
+  .org-fn { width: 100%; color: #fff; border-radius: 8px; padding: 10px 8px; text-align: center; font-weight: 600; }
+  .org-act { width: 100%; background: #fff; border: 1px solid var(--cardb); border-radius: 8px; margin-top: 8px; padding: 8px; text-align: left; }
+  .org-toggle { width: 100%; background: none; border: 0; padding: 0; text-align: left; font-weight: 600; }
+  .org-freq { display: block; margin-top: 2px; font-size: 11px; font-weight: 500; color: var(--stone); }
+  .mark { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; margin-right: 6px; border: 1.5px solid currentColor; border-radius: 3px; }
+  .mark.process { border: 0; background: linear-gradient(currentColor, currentColor) 0 2px / 14px 2px no-repeat, linear-gradient(currentColor, currentColor) 0 6px / 14px 2px no-repeat, linear-gradient(currentColor, currentColor) 0 10px / 10px 2px no-repeat; }
+  .org-sub { margin: 8px 0 0 4px; padding-left: 10px; border-left: 2px solid var(--line); }
+  .org-sub p { font-size: 13px; font-weight: 500; padding: 3px 0; }
   [hidden] { display: none !important; }
   #setup:empty, #msg:empty { display: none; }
   .confirm { position: fixed; inset: 0; background: rgba(41,45,48,.35); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
@@ -93,7 +113,8 @@
     #paper { display: block; max-width: 760px; margin: 0 auto; color: #292D30; }
     #paper h2 { font-size: 22px; margin: 18px 0 8px; }
     #paper h3 { font-size: 16px; margin: 12px 0 4px; }
-    #paper li { margin-left: 18px; }
+    #paper .org-scroll { overflow: visible; border: 0; padding: 0; background: #fff; }
+    #paper .org-fn, #paper .org-company { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
   @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 </style>
@@ -133,12 +154,15 @@
     ['both', 'Consultant and client', 'The consultant and the client can both edit. This page cannot tell who is at the keyboard. It is a house rule.'],
     ['client-review', 'Client with consultant review', 'When you open a file the client sends back, this page lists each add, change, and retire so you can accept or reject it. This page cannot lock the file.']
   ];
-  var VIEWS = [['tree', 'Tree'], ['flow', 'Process'], ['table', 'Table']];
+  var VIEWS = [['tree', 'Tree'], ['chart', 'Chart'], ['flow', 'Process'], ['table', 'Table']];
   var company = StructureCompany.blank();
   var view = 'start';
   var showRetired = false;
   var filters = { fn: '', type: '', frequency: '' };
+  var chartOpen = {};
+  var chartZoom = 1;
   var openId = '';
+  var FN_COLORS = ['#292D30', '#A33A32', '#3E5C54', '#6B5344', '#3D4F66', '#8A5A12'];
   var review = null;
   var issues = { errors: [], warnings: [] };
 
@@ -774,6 +798,83 @@
     freq.onchange = function () { drafts[row.key] = drafts[row.key] || {}; drafts[row.key].frequency = freq.value; };
     return h('div', { class: 'check-row' + (row.level === 3 ? ' step' : '') }, box, title, typeNode, freq);
   }
+  function subsOf(act) {
+    if (act.type === 'process') return orderedSteps(act);
+    return kids(act.id, true).filter(function (step) { return step.level === 3; });
+  }
+  function buildChart(forPrint) {
+    var org = h('div', { class: 'org' });
+    if (!forPrint) org.style.zoom = String(chartZoom);
+    org.appendChild(h('div', { class: 'org-company', text: company.company.name || 'Company' }));
+    var functions = items().filter(function (item) { return item.level === 1 && !hidden(item); }).sort(function (a, b) { return a.order - b.order; });
+    if (!functions.length) {
+      org.appendChild(h('p', { class: 'meta', style: 'margin-top:12px', text: 'No functions on the map yet.' }));
+      return org;
+    }
+    org.appendChild(h('div', { class: 'org-stem' }));
+    var row = h('div', { class: 'org-row' });
+    functions.forEach(function (fn, index) {
+      var col = h('div', { class: 'org-col' });
+      col.appendChild(h('div', { class: 'org-drop' }));
+      col.appendChild(h('div', { class: 'org-fn', style: 'background:' + FN_COLORS[index % FN_COLORS.length], text: fn.name || 'Function' }));
+      kids(fn.id, true).forEach(function (act) {
+        if (act.level !== 2 || hidden(act)) return;
+        var subs = subsOf(act);
+        var open = !!chartOpen[act.id];
+        var box = h('div', { class: 'org-act' });
+        var head = h('button', { type: 'button', class: 'org-toggle', 'aria-expanded': open ? 'true' : 'false', onclick: function () {
+          if (!subs.length || forPrint) return;
+          chartOpen[act.id] = !chartOpen[act.id];
+          render();
+        } });
+        head.appendChild(h('span', { class: act.type === 'process' ? 'mark process' : 'mark', title: act.type === 'process' ? 'Process' : 'Standalone' }));
+        head.appendChild(document.createTextNode(act.name || 'Activity'));
+        if (subs.length && !forPrint) head.appendChild(h('span', { class: 'meta', text: open ? '  Hide' : '  Show' }));
+        if (act.frequency) head.appendChild(h('span', { class: 'org-freq', text: freqLabel(act.frequency) }));
+        box.appendChild(head);
+        if (subs.length && (open || forPrint)) {
+          var branch = h('div', { class: 'org-sub' });
+          subs.forEach(function (step, stepIndex) {
+            var label = (act.type === 'process' ? (stepIndex + 1) + '. ' : '') + (step.name || 'Step');
+            if (step.frequency) label += ' · ' + freqLabel(step.frequency);
+            branch.appendChild(h('p', { text: label }));
+          });
+          box.appendChild(branch);
+        }
+        col.appendChild(box);
+      });
+      row.appendChild(col);
+    });
+    org.appendChild(row);
+    return org;
+  }
+  function renderChart() {
+    var host = document.getElementById('view');
+    var functions = items().filter(function (item) { return item.level === 1 && !hidden(item); });
+    if (!functions.length) {
+      host.appendChild(h('div', { class: 'card', id: 'empty' },
+        h('h2', { text: 'Nothing on the map yet' }),
+        h('p', { class: 'lede', text: 'Start by picking activities from the catalog.' }),
+        h('button', { type: 'button', class: 'btn red', onclick: function () { view = 'catalog'; render(); } }, document.createTextNode('Pick activities from the catalog'))
+      ));
+      return;
+    }
+    var tools = h('div', { class: 'org-tools' });
+    tools.appendChild(h('button', { type: 'button', class: 'btn', onclick: function () {
+      items().forEach(function (item) { if (item.level === 2 && subsOf(item).length) chartOpen[item.id] = true; });
+      render();
+    } }, document.createTextNode('Expand all')));
+    tools.appendChild(h('button', { type: 'button', class: 'btn', onclick: function () { chartOpen = {}; render(); } }, document.createTextNode('Collapse all')));
+    tools.appendChild(h('button', { type: 'button', class: 'btn', onclick: function () { chartZoom = Math.max(0.6, Math.round((chartZoom - 0.1) * 10) / 10); render(); } }, document.createTextNode('Zoom out')));
+    tools.appendChild(h('span', { class: 'meta', text: Math.round(chartZoom * 100) + '%' }));
+    tools.appendChild(h('button', { type: 'button', class: 'btn', onclick: function () { chartZoom = Math.min(1.6, Math.round((chartZoom + 0.1) * 10) / 10); render(); } }, document.createTextNode('Zoom in')));
+    tools.appendChild(h('button', { type: 'button', class: 'btn', onclick: function () { window.print(); } }, document.createTextNode('Print')));
+    host.appendChild(tools);
+    host.appendChild(h('p', { class: 'meta', text: 'A square is standalone. Three lines are a process. Scroll sideways if there are many functions.' }));
+    var scroll = h('div', { class: 'org-scroll', id: 'orgChart' });
+    scroll.appendChild(buildChart(false));
+    host.appendChild(scroll);
+  }
   function renderTree() {
     var host = document.getElementById('view');
     var roots = items().filter(function (item) { return item.level === 1; }).sort(function (a, b) { return a.order - b.order; });
@@ -869,6 +970,13 @@
     var paper = document.getElementById('paper');
     clear(paper);
     paper.insertAdjacentHTML('beforeend', StructureCompany.letterheadHtml(company));
+    if (view === 'chart') {
+      paper.appendChild(h('h2', { text: 'Activity chart' }));
+      var printed = buildChart(true);
+      printed.style.zoom = '1';
+      paper.appendChild(printed);
+      return;
+    }
     paper.appendChild(h('h2', { text: 'Activity map' }));
     items().filter(function (item) { return item.level === 1 && item.status !== 'retired'; }).sort(function (a, b) { return a.order - b.order; }).forEach(function (fn) {
       paper.appendChild(h('h3', { text: fn.name || 'Function' }));
@@ -889,7 +997,7 @@
   }
   function paintIssues() { issues = StructureCompany.validateMap(company.map.items); }
   function render() {
-    var onMap = view === 'tree' || view === 'flow' || view === 'table' || view === 'review';
+    var onMap = view === 'tree' || view === 'chart' || view === 'flow' || view === 'table' || view === 'review';
     document.body.classList.toggle('has-bar', view === 'catalog');
     var companyField = document.querySelector('.company');
     if (companyField) companyField.hidden = view === 'start';
@@ -914,6 +1022,7 @@
     paintSetup();
     clear(document.getElementById('view'));
     if (view === 'review' && review) renderReview();
+    else if (view === 'chart') renderChart();
     else if (view === 'flow') renderFlow();
     else if (view === 'table') renderTable();
     else if (view === 'catalog') renderChecklist();
