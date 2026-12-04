@@ -271,6 +271,7 @@
         <button type="button" class="btn-secondary" id="freshBtn" onclick="startFresh()">Start a new assessment</button>
         <button type="button" class="btn-secondary" id="loadSampleBtn" onclick="loadSample()">Load a sample client</button>
         <button type="button" class="btn-secondary" onclick="document.getElementById('openFile').click()">Open a saved file</button>
+        <button type="button" class="btn-secondary" id="newCompanyBtn" onclick="newCompanyFile()">New company</button>
       </div>
       <p class="msg" id="homeMsg"></p>
       <div class="card" id="nextStep">
@@ -311,10 +312,10 @@
   </div>
 </div>
 <input class="file-input" type="file" id="openFile" accept="application/json,.json" onchange="onOpenFile(this)">
-<script src="structure-company.js?v=2026-12-03.5"></script>
+<script src="structure-company.js?v=2026-12-03.6"></script>
 <script>
 (function () {
-  var need = "2026-12-03.5";
+  var need = "2026-12-03.6";
   var lib = window.StructureCompany;
   function older(have, want) {
     var a = String(have || "").split(/[.-]/).map(function (n) { return parseInt(n, 10) || 0; });
@@ -1033,7 +1034,7 @@
       body.appendChild(h('tr', {},
         nameCell,
         h('td', { class: 'role-col' }, h('span', { class: 'role-tag ' + (item.role === 'owner' ? 'owner' : 'helper'), text: item.role === 'owner' ? 'Owner' : 'Helper' })),
-        h('td', { class: 'pct-col', text: item.pct ? item.pct + '%' : '—' })
+        h('td', { class: 'pct-col', text: item.pct ? item.pct + '%' : '' })
       ));
     });
     var over = total > 100;
@@ -1055,6 +1056,15 @@
     }).join('; ');
   }
 
+  function newCompanyFile() {
+    askConfirm('Start a new company?', 'This clears the company saved in this browser. Assessments you already saved stay until you remove them.', [
+      { label: 'Cancel' },
+      { label: 'Clear company', run: function () {
+        if (window.StructureCompany && StructureCompany.forgetCompany) StructureCompany.forgetCompany();
+        setFileMsg('Cleared the saved company.');
+      } }
+    ]);
+  }
   function show(view) {
     var a = active();
     if (SELF_BOOT) view = 'self';
@@ -1896,8 +1906,11 @@
     if (!p) { slot.appendChild(h('p', { class: 'hint', text: 'Add a person to preview a one-pager.' })); return; }
     slot.appendChild(renderOnePager(p, a, printIntent.hideInternal));
   }
-  function paperHeader(kicker, a, client) {
-    var bits = [formatDate(a.assessmentDate), a.consultantName].filter(Boolean);
+  function paperHeader(kicker, a, client, opts) {
+    opts = opts || {};
+    var bits = [formatDate(a.assessmentDate)];
+    if (!opts.employee && a.consultantName) bits.push(a.consultantName);
+    bits = bits.filter(Boolean);
     var head = h('div', {});
     if (!client) {
       var src = document.getElementById('brandLogo').getAttribute('src');
@@ -1920,22 +1933,24 @@
     var help = stat ? dutyLine(stat.items, 'helper') : '';
     var roleBits = [p.role, p.department].filter(Boolean).join(' · ');
     var paper = h('article', { class: 'paper' });
-    paper.appendChild(paperHeader('One-pager', a, hide));
+    var employee = !!hide;
+    paper.appendChild(paperHeader(employee ? 'Your role' : 'One-pager', a, employee || hide, { employee: employee }));
     paper.appendChild(h('h2', { text: personName(p) }));
-    paper.appendChild(h('p', { text: roleBits || 'Role not set' }));
-    if (p.manager) paper.appendChild(h('p', { class: 'hint', text: 'Reports to ' + p.manager }));
+    if (roleBits) paper.appendChild(h('p', { text: roleBits }));
+    if (p.manager && !employee) paper.appendChild(h('p', { class: 'hint', text: 'Reports to ' + p.manager }));
     if (p.startDate) paper.appendChild(h('p', { class: 'hint', text: 'Started ' + formatDate(p.startDate) }));
     paper.appendChild(h('hr', { class: 'rule' }));
     paper.appendChild(h('h3', { text: 'Your role and responsibilities' }));
-    if (!own && !help) paper.appendChild(h('p', { text: 'Nothing on the activity map is assigned yet.' }));
     if (own || help) paper.appendChild(dutyTable(stat.items));
-    if (!own && help) paper.appendChild(h('p', { text: 'You do not own a seat yet.' }));
-    var sentence = ratingSentence(p);
-    if (sentence) paper.appendChild(blockText('Where the work stands', sentence, ''));
-    paper.appendChild(blockText('What’s going well', p.strengths, 'Not written yet.'));
-    paper.appendChild(blockText('What to improve', p.issues, 'Not written yet.'));
-    paper.appendChild(blockText('Adjustments', p.roleAdjustments, 'Not written yet.'));
-    paper.appendChild(blockText('Next steps', p.actionPlan, 'Not written yet.'));
+    else paper.appendChild(h('p', { text: 'No activities are assigned to you yet.' }));
+    if (!employee) {
+      var sentence = ratingSentence(p);
+      if (sentence) paper.appendChild(blockText('Where the work stands', sentence, ''));
+      if (String(p.strengths || '').trim()) paper.appendChild(blockText('What’s going well', p.strengths, ''));
+      if (String(p.issues || '').trim()) paper.appendChild(blockText('What to improve', p.issues, ''));
+      if (String(p.roleAdjustments || '').trim()) paper.appendChild(blockText('Adjustments', p.roleAdjustments, ''));
+      if (String(p.actionPlan || '').trim()) paper.appendChild(blockText('Next steps', p.actionPlan, ''));
+    }
     if (!hide) {
       var internal = h('div', { class: 'internal-block' }, h('div', { class: 'paper-kicker', text: 'Internal copy. Includes pay, the recommendation, and consultant notes.' }));
       if (p.pay != null) internal.appendChild(blockText('Pay', money(p.pay) + ' a year', ''));
@@ -2830,12 +2845,12 @@
       (logo ? '<img class="logo" alt="structure" src="' + logo + '">' : '<strong>structure</strong>') +
       '<p class="hint">For ' + escHtml(seed.company || 'your company') + '</p>' +
       '<h1>What you <em>actually do.</em></h1>' +
-      '<p class="hint">Pick each activity from the company list when you can. Choose Other only if it is not listed. A rough percent is enough. Download the JSON file when you are done. This page does not send it anywhere.</p>' +
+      '<p class="hint">Pick each activity from the company list when you can. Choose Other only if it is not listed. A rough percent is enough. Then save your answers file. This page does not send it anywhere.</p>' +
       '<div class="card"><label>Your name</label><input id="name" value="' + escHtml(seed.name || '') + '">' +
       '<label>Your role</label><input id="role" value="' + escHtml(seed.role || '') + '">' +
       '<label>Company</label><input id="company" value="' + escHtml(seed.company || '') + '">' +
       '<div id="rows"></div><p><button class="link" type="button" id="add">+ Add a line</button></p>' +
-      '<p class="hint" id="total"></p><button class="primary" type="button" id="save">Download my list</button><p class="hint" id="msg"></p></div>' +
+      '<p class="hint" id="total"></p><button class="primary" type="button" id="save">Save your answers file</button><p class="hint" id="msg"></p></div>' +
       '<p class="hint">Growth needs structure. We build it.</p></main><script>' +
       'var DEPTS=' + JSON.stringify(DEPTS) + ';' +
       'var ACTS=' + JSON.stringify((seed.activities || []).map(function (act) { return { id: act.id, name: act.name || 'Untitled', department: act.department || '' }; })) + ';' +
@@ -4101,7 +4116,7 @@
     if (f.thin.length) { any = true; paper.appendChild(h('p', { text: 'Spread too thin today (five or more activities, none at 40% or more): ' + f.thin.map(function (s) { return personName(s.person); }).join(', ') + '.' })); }
     if (!any) paper.appendChild(h('p', { text: 'Today, every activity has one owner, and nobody is over a full week.' }));
     paper.appendChild(h('h3', { text: 'The organization after these moves' }));
-    if (!snap.seats.length) paper.appendChild(h('p', { text: 'The future seats have not been drawn yet.' }));
+    if (!snap.seats.length) paper.appendChild(h('p', { text: 'Future roles not set yet.' }));
     snap.seats.forEach(function (row) {
       var help = row.person && !row.items.length ? helpsLine(helperLoad(a, row.person.id)) : '';
       var block = h('div', { class: 'seat-block' + (row.open ? ' open' : '') },
@@ -4118,7 +4133,7 @@
       }
       paper.appendChild(block);
     });
-    if (snap.unassigned.length) paper.appendChild(h('p', { text: 'Still unassigned: ' + snap.unassigned.map(function (act) { return act.name || 'Untitled'; }).join(', ') + '.' }));
+    if (snap.unassigned.length && snap.seats.length) paper.appendChild(h('p', { text: 'Still unassigned: ' + snap.unassigned.map(function (act) { return act.name || 'Untitled'; }).join(', ') + '.' }));
     var planned = plannedLoads(a);
     if (planned && planned.over.length) paper.appendChild(h('p', { text: 'Still over a full week after the moves: ' + planned.over.map(function (s) { return personName(s.person) + ' at ' + s.total + '%'; }).join(', ') + '.' }));
     if (planned && planned.thin.length) paper.appendChild(h('p', { text: 'Still spread too thin after the moves: ' + planned.thin.map(function (s) { return personName(s.person) + ', ' + s.count + ' activities and none at 40% or more'; }).join('; ') + '.' }));

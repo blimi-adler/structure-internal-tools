@@ -135,6 +135,7 @@
         <p class="lede">A new company takes three steps. Name it, pick the activities, then review the map.</p>
       </div>
       <label class="company"><span>Company</span><input id="companyName" type="text" placeholder="Company name" aria-label="Company name"></label>
+      <button type="button" class="btn" id="newCompany">New company</button>
     </div>
     <div class="nav" id="nav"></div>
     <div class="card" id="setup"></div>
@@ -150,10 +151,10 @@
     <div class="btn-row" id="confirmButtons"></div>
   </div>
 </div>
-<script src="structure-company.js?v=2026-12-03.5"></script>
+<script src="structure-company.js?v=2026-12-03.6"></script>
 <script>
 (function () {
-  var need = "2026-12-03.5";
+  var need = "2026-12-03.6";
   var lib = window.StructureCompany;
   function older(have, want) {
     var a = String(have || "").split(/[.-]/).map(function (n) { return parseInt(n, 10) || 0; });
@@ -177,7 +178,7 @@
 <script>
 (function () {
   var KEY = 'structure.activityMap.v1';
-  var FREQS = [['', 'Not set'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['yearly', 'Yearly'], ['as needed', 'As needed'], ['per job/event', 'Per job or event']];
+  var FREQS = [['', 'Frequency not set'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['yearly', 'Yearly'], ['as needed', 'As needed'], ['per job/event', 'Per job or event']];
   var MODES = [
     ['consultant', 'Consultant only', 'Only the consultant is supposed to edit this map. This page cannot tell who is at the keyboard. It is a house rule.'],
     ['both', 'Consultant and client', 'The consultant and the client can both edit. This page cannot tell who is at the keyboard. It is a house rule.'],
@@ -346,7 +347,7 @@
     return {
       name: draft.name || row.name,
       type: draft.type || row.type || 'standalone',
-      frequency: draft.frequency != null ? draft.frequency : (row.frequency || '')
+      frequency: draft.frequency != null ? draft.frequency : ''
     };
   }
   function childWants(key, byKey) {
@@ -681,14 +682,17 @@
     mode.onchange = function () { company.map.settings.editMode = mode.value; persist(); render(); };
     var retired = h('label', { class: 'field check' }, h('input', { type: 'checkbox', checked: showRetired ? 'checked' : false, onchange: function (e) { showRetired = e.target.checked; render(); } }), h('span', { text: 'Show retired' }));
     host.appendChild(h('div', { class: 'filters' },
-      field('Who edits', mode),
+      h('details', { class: 'settings' },
+        h('summary', { text: 'Settings' }),
+        field('Who edits', mode),
+        h('p', { class: 'rule', text: modeCopy(company.map.settings.editMode) })
+      ),
       h('div', { class: 'field' }, h('span', { text: 'File' }), h('div', { class: 'btn-row' },
         h('button', { type: 'button', class: 'btn', onclick: function () { document.getElementById('file').click(); } }, document.createTextNode('Open')),
         h('button', { type: 'button', class: 'btn', onclick: download }, document.createTextNode('Download JSON')),
         h('button', { type: 'button', class: 'btn', onclick: function () { window.print(); } }, document.createTextNode('Print'))
       )),
       retired));
-    host.appendChild(h('p', { class: 'rule', text: modeCopy(company.map.settings.editMode) }));
     if (issues.errors.length) host.appendChild(h('p', { class: 'msg error', text: issues.errors.slice(0, 3).join(' ') }));
     if (issues.warnings.length) host.appendChild(h('p', { class: 'msg', text: issues.warnings.slice(0, 3).join(' ') }));
   }
@@ -794,7 +798,7 @@
     after.onchange = function () { item.afterId = after.value; persist(); paintIssues(); render(); };
     box.appendChild(field('Comes after', after));
     var owner = h('input', { type: 'text', value: item.ownerNote, 'aria-label': 'Owner note', oninput: function (e) { item.ownerNote = e.target.value; persist(); } });
-    box.appendChild(field('Owner note', owner));
+    box.appendChild(field('Internal note', owner));
     if (item.level > 1) {
       var parents = [];
       items().forEach(function (other) { if (other.level === item.level - 1) parents.push([other.id, other.name || 'Untitled']); });
@@ -837,6 +841,7 @@
     } });
     var bits = [item.level === 1 ? 'Function' : item.level === 2 ? (item.type === 'process' ? 'Process' : 'Activity') : 'Step'];
     if (item.level === 2) bits.push(assignmentText(item) || 'No one assigned');
+    if (item.level === 2 && item.type !== 'process') bits.push(item.frequency ? freqLabel(item.frequency) : 'Frequency not set');
     if (item.afterId && byId(item.afterId)) bits.push('After ' + (byId(item.afterId).name || 'another item'));
     if (item.status === 'retired') bits.push('Retired');
     card.appendChild(h('div', { class: 'node-top' }, name,
@@ -1160,7 +1165,7 @@
     fn.onchange = function () { filters.fn = fn.value; render(); };
     freq.onchange = function () { filters.frequency = freq.value; render(); };
     host.appendChild(h('div', { class: 'filters' }, field('Function', fn), field('Type', type), field('Frequency', freq)));
-    var table = h('table', {}, h('thead', {}, h('tr', {}, h('th', { text: 'Function' }), h('th', { text: 'Name' }), h('th', { text: 'Level' }), h('th', { text: 'Type' }), h('th', { text: 'Frequency' }), h('th', { text: 'Comes after' }), h('th', { text: 'Owner note' }))));
+    var table = h('table', {}, h('thead', {}, h('tr', {}, h('th', { text: 'Function' }), h('th', { text: 'Name' }), h('th', { text: 'Level' }), h('th', { text: 'Type' }), h('th', { text: 'Frequency' }), h('th', { text: 'Comes after' }), h('th', { text: 'Internal note' }))));
     var body = h('tbody');
     items().forEach(function (item) {
       if (hidden(item)) return;
@@ -1175,7 +1180,7 @@
         h('td', { text: item.name }),
         h('td', { text: item.level === 1 ? 'Function' : item.level === 2 ? 'Activity' : 'Step' }),
         h('td', { text: item.type === 'process' ? 'Process' : item.level === 3 ? 'Step' : item.level === 2 ? 'Standalone' : '' }),
-        h('td', { text: item.frequency ? freqLabel(item.frequency) : '' }),
+        h('td', { text: item.frequency ? freqLabel(item.frequency) : 'Frequency not set' }),
         h('td', { text: after ? after.name : '' }),
         h('td', { text: item.ownerNote })
       ));
@@ -1288,6 +1293,20 @@
     StructureCompany.normalizeMap(company);
     issues = StructureCompany.validateMap(company.map.items);
     if (company.map.items.length) view = 'tree';
+    document.getElementById('newCompany').addEventListener('click', function () {
+      ask('Start a new company?', 'This clears the map and the company saved in this browser.', [
+        { label: 'Cancel' },
+        { label: 'Clear company', primary: true, run: function () {
+          company = StructureCompany.blank();
+          if (StructureCompany.forgetCompany) StructureCompany.forgetCompany();
+          try { localStorage.removeItem(KEY); } catch (e) {}
+          view = 'start';
+          issues = { errors: [], warnings: [] };
+          setMsg('Started a new company.');
+          render();
+        } }
+      ]);
+    });
     document.getElementById('companyName').addEventListener('input', function (e) {
       company.company.name = e.target.value.trim();
       persist();
