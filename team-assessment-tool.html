@@ -312,10 +312,10 @@
   </div>
 </div>
 <input class="file-input" type="file" id="openFile" accept="application/json,.json" onchange="onOpenFile(this)">
-<script src="structure-company.js?v=2026-12-03.6"></script>
+<script src="structure-company.js?v=2026-12-04.1"></script>
 <script>
 (function () {
-  var need = "2026-12-03.6";
+  var need = "2026-12-04.1";
   var lib = window.StructureCompany;
   function older(have, want) {
     var a = String(have || "").split(/[.-]/).map(function (n) { return parseInt(n, 10) || 0; });
@@ -4051,10 +4051,7 @@
   function paperActions(a, clientSafe) {
     var wrap = h('div', { class: 'report-block' });
     var rows = a.actions.filter(function (item) { return String(item.title || '').trim(); });
-    if (!rows.length) {
-      wrap.appendChild(h('p', { text: 'No actions yet.' }));
-      return wrap;
-    }
+    if (!rows.length) return null;
     rows.forEach(function (item) {
       syncActionCopy(a, item);
       var title = item.title;
@@ -4074,7 +4071,8 @@
     paper.appendChild(h('h2', { text: 'What happens next' }));
     paper.appendChild(h('p', { text: 'Working list for ' + companyName(a) + '. This copy is for the structure team.' }));
     if (a.reassessDate) paper.appendChild(h('p', { text: 'Reassess by ' + formatDate(a.reassessDate) + '.' }));
-    paper.appendChild(paperActions(a, false));
+    var actionBlock = paperActions(a, false);
+    if (actionBlock) paper.appendChild(actionBlock);
     paper.appendChild(h('div', { class: 'paper-foot' }, h('span', { text: 'Growth needs structure. We build it.' }), h('span', { text: 'structure' })));
     return paper;
   }
@@ -4115,8 +4113,7 @@
     if (f.over.length) { any = true; paper.appendChild(h('p', { text: 'Over a full week today: ' + f.over.map(function (s) { return personName(s.person) + ' at ' + s.total + '%'; }).join(', ') + '.' })); }
     if (f.thin.length) { any = true; paper.appendChild(h('p', { text: 'Spread too thin today (five or more activities, none at 40% or more): ' + f.thin.map(function (s) { return personName(s.person); }).join(', ') + '.' })); }
     if (!any) paper.appendChild(h('p', { text: 'Today, every activity has one owner, and nobody is over a full week.' }));
-    paper.appendChild(h('h3', { text: 'The organization after these moves' }));
-    if (!snap.seats.length) paper.appendChild(h('p', { text: 'Future roles not set yet.' }));
+    if (snap.seats.length) paper.appendChild(h('h3', { text: 'The organization after these moves' }));
     snap.seats.forEach(function (row) {
       var help = row.person && !row.items.length ? helpsLine(helperLoad(a, row.person.id)) : '';
       var block = h('div', { class: 'seat-block' + (row.open ? ' open' : '') },
@@ -4138,9 +4135,12 @@
     if (planned && planned.over.length) paper.appendChild(h('p', { text: 'Still over a full week after the moves: ' + planned.over.map(function (s) { return personName(s.person) + ' at ' + s.total + '%'; }).join(', ') + '.' }));
     if (planned && planned.thin.length) paper.appendChild(h('p', { text: 'Still spread too thin after the moves: ' + planned.thin.map(function (s) { return personName(s.person) + ', ' + s.count + ' activities and none at 40% or more'; }).join('; ') + '.' }));
     refreshLoadLines(a);
-    paper.appendChild(h('h3', { text: 'Actions' }));
-    if (a.reassessDate) paper.appendChild(h('p', { text: 'Reassess by ' + formatDate(a.reassessDate) + '.' }));
-    paper.appendChild(paperActions(a, true));
+    var ownerActions = paperActions(a, true);
+    if (ownerActions) {
+      paper.appendChild(h('h3', { text: 'Actions' }));
+      if (a.reassessDate) paper.appendChild(h('p', { text: 'Reassess by ' + formatDate(a.reassessDate) + '.' }));
+      paper.appendChild(ownerActions);
+    }
     paper.appendChild(h('div', { class: 'paper-foot' }, h('span', { text: companyName(a) })));
     return paper;
   }
