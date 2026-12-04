@@ -246,7 +246,9 @@
     .paper:last-child { page-break-after: auto; }
     .avoid { break-inside: avoid; }
     a[href]::after { content: none !important; }
+    .print-url { display: inline !important; }
   }
+  .print-url { display: none; }
 </style>
 </head>
 <body>
@@ -313,10 +315,10 @@
   </div>
 </div>
 <input class="file-input" type="file" id="openFile" accept="application/json,.json" onchange="onOpenFile(this)">
-<script src="structure-company.js?v=2026-12-04.2"></script>
+<script src="structure-company.js?v=2026-12-04.3"></script>
 <script>
 (function () {
-  var need = "2026-12-04.2";
+  var need = "2026-12-04.3";
   var lib = window.StructureCompany;
   function older(have, want) {
     var a = String(have || "").split(/[.-]/).map(function (n) { return parseInt(n, 10) || 0; });
@@ -1059,7 +1061,7 @@
   }
 
   function newCompanyFile() {
-    askConfirm('Start a new company?', 'This clears the company saved in this browser. Assessments you already saved stay until you remove them.', [
+    askConfirm('Start a new company?', 'This unloads the company on this screen. Saved assessments stay in this browser. Save the company file first if you have not already.', [
       { label: 'Cancel' },
       { label: 'Clear company', run: function () {
         if (window.StructureCompany && StructureCompany.forgetCompany) StructureCompany.forgetCompany();
@@ -3298,10 +3300,16 @@
       notPlaced: a.people.filter(function (p) { return !seated[p.id]; })
     };
   }
+  function toolAnchor(url, label) {
+    var host = String(url).replace(/^https?:\/\//, '');
+    return h('a', { href: url, target: '_blank', rel: 'noopener', text: label },
+      h('span', { class: 'print-url', text: ' (' + host + ')' })
+    );
+  }
   function toolLinks() {
     return h('div', { class: 'tool-links' },
-      h('a', { href: ROLE_CLARITY_URL, target: '_blank', rel: 'noopener', text: 'Role clarity tool' }),
-      h('a', { href: HIRING_URL, target: '_blank', rel: 'noopener', text: 'Hiring tool' })
+      toolAnchor(ROLE_CLARITY_URL, 'Role clarity tool'),
+      toolAnchor(HIRING_URL, 'Hiring tool')
     );
   }
   function moveFor(a, activityId) {
@@ -4094,8 +4102,8 @@
       );
       if (!row.items.length) block.appendChild(h('p', { text: 'No activities on this seat yet.' }));
       row.items.forEach(function (item) { block.appendChild(h('p', { text: item.name + ' · ' + item.pct + '% of the week' })); });
-      block.appendChild(h('p', { class: 'hint' }, h('a', { href: ROLE_CLARITY_URL, text: 'Role clarity tool' })));
-      block.appendChild(h('p', { class: 'hint' }, h('a', { href: HIRING_URL, text: 'Hiring tool' })));
+      block.appendChild(h('p', { class: 'hint' }, toolAnchor(ROLE_CLARITY_URL, 'Role clarity tool')));
+      block.appendChild(h('p', { class: 'hint' }, toolAnchor(HIRING_URL, 'Hiring tool')));
       paper.appendChild(block);
     });
     paper.appendChild(h('div', { class: 'paper-foot' }, h('span', { text: companyName(a) })));
@@ -4127,8 +4135,8 @@
       else if (help) block.appendChild(h('p', { text: help + ' of the week.' }));
       else block.appendChild(h('p', { class: 'hint', text: 'No activities assigned yet.' }));
       if (row.open) {
-        block.appendChild(h('p', { class: 'hint' }, h('a', { href: ROLE_CLARITY_URL, text: 'Role clarity tool' })));
-        block.appendChild(h('p', { class: 'hint' }, h('a', { href: HIRING_URL, text: 'Hiring tool' })));
+        block.appendChild(h('p', { class: 'hint' }, toolAnchor(ROLE_CLARITY_URL, 'Role clarity tool')));
+        block.appendChild(h('p', { class: 'hint' }, toolAnchor(HIRING_URL, 'Hiring tool')));
       }
       paper.appendChild(block);
     });
@@ -4224,6 +4232,14 @@
     if (document.visibilityState === 'hidden' && !loading) persistNow();
   });
 
+  if (window.StructureCompany && !SELF_BOOT) {
+    StructureCompany.mount({
+      tool: 'assessment',
+      title: 'Team Assessment',
+      choices: function () { return []; },
+      onNew: function () { setFileMsg('Unloaded the company. Saved assessments stay in this browser.'); }
+    });
+  }
   loadDB();
   if (SELF_BOOT) document.body.classList.add('employee-mode');
   var current = active();

@@ -151,10 +151,10 @@
     <div class="btn-row" id="confirmButtons"></div>
   </div>
 </div>
-<script src="structure-company.js?v=2026-12-04.2"></script>
+<script src="structure-company.js?v=2026-12-04.3"></script>
 <script>
 (function () {
-  var need = "2026-12-04.2";
+  var need = "2026-12-04.3";
   var lib = window.StructureCompany;
   function older(have, want) {
     var a = String(have || "").split(/[.-]/).map(function (n) { return parseInt(n, 10) || 0; });
@@ -1293,7 +1293,7 @@
     issues = StructureCompany.validateMap(company.map.items);
     if (company.map.items.length) view = 'tree';
     document.getElementById('newCompany').addEventListener('click', function () {
-      ask('Start a new company?', 'This clears the map and the company saved in this browser.', [
+      ask('Start a new company?', 'This removes the activity map saved in this browser and unloads the company on this screen. Team assessments and other tools stay. Save the company file first if you still need this map.', [
         { label: 'Cancel' },
         { label: 'Clear company', primary: true, run: function () {
           company = StructureCompany.blank();
