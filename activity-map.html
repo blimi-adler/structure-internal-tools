@@ -151,10 +151,10 @@
     <div class="btn-row" id="confirmButtons"></div>
   </div>
 </div>
-<script src="structure-company.js?v=2026-12-03.6"></script>
+<script src="structure-company.js?v=2026-12-04.1"></script>
 <script>
 (function () {
-  var need = "2026-12-03.6";
+  var need = "2026-12-04.1";
   var lib = window.StructureCompany;
   function older(have, want) {
     var a = String(have || "").split(/[.-]/).map(function (n) { return parseInt(n, 10) || 0; });
@@ -1279,7 +1279,6 @@
           document.createTextNode(' and '),
           h('a', { href: 'https://blimi-adler.github.io/pivotyestools/systems-ai-review.html', text: 'Systems and AI Review' })
         ),
-        h('p', { class: 'meta', text: 'Process tool: coming soon.' })
       ));
     }
     paintPaper();
