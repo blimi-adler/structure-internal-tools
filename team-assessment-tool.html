@@ -245,6 +245,7 @@
     .paper { box-shadow: none; border: none; border-radius: 0; max-width: none; margin: 0; padding: 0 0 8px; page-break-after: always; }
     .paper:last-child { page-break-after: auto; }
     .avoid { break-inside: avoid; }
+    a[href]::after { content: none !important; }
   }
 </style>
 </head>
@@ -312,10 +313,10 @@
   </div>
 </div>
 <input class="file-input" type="file" id="openFile" accept="application/json,.json" onchange="onOpenFile(this)">
-<script src="structure-company.js?v=2026-12-04.1"></script>
+<script src="structure-company.js?v=2026-12-04.2"></script>
 <script>
 (function () {
-  var need = "2026-12-04.1";
+  var need = "2026-12-04.2";
   var lib = window.StructureCompany;
   function older(have, want) {
     var a = String(have || "").split(/[.-]/).map(function (n) { return parseInt(n, 10) || 0; });
@@ -340,8 +341,9 @@
 (function () {
   var STORE_KEY = 'structure.teamAssessment.v1';
   var TOUR_KEY = 'structure.teamAssessment.tour.v1';
-  var ROLE_CLARITY_URL = 'https://tools.ceomode.biz/role-clarity-tool.html';
-  var HIRING_URL = 'https://tools.ceomode.biz/hiring-tool.html';
+  var ROLE_CLARITY_URL = 'https://blimi-adler.github.io/pivotyestools/role-clarity-tool.html';
+  var HIRING_URL = 'https://blimi-adler.github.io/pivotyestools/hiring-tool.html';
+  var PERFORMANCE_URL = 'https://blimi-adler.github.io/pivotyestools/performance-evaluation-app.html';
   var GAP_POINTS = 15;
   var saveTimer = null;
   var loading = true;
@@ -1948,9 +1950,9 @@
       if (sentence) paper.appendChild(blockText('Where the work stands', sentence, ''));
       if (String(p.strengths || '').trim()) paper.appendChild(blockText('What’s going well', p.strengths, ''));
       if (String(p.issues || '').trim()) paper.appendChild(blockText('What to improve', p.issues, ''));
-      if (String(p.roleAdjustments || '').trim()) paper.appendChild(blockText('Adjustments', p.roleAdjustments, ''));
-      if (String(p.actionPlan || '').trim()) paper.appendChild(blockText('Next steps', p.actionPlan, ''));
     }
+    if (String(p.roleAdjustments || '').trim()) paper.appendChild(blockText('Role adjustments', p.roleAdjustments, ''));
+    if (String(p.actionPlan || '').trim()) paper.appendChild(blockText('Development or action plan', p.actionPlan, ''));
     if (!hide) {
       var internal = h('div', { class: 'internal-block' }, h('div', { class: 'paper-kicker', text: 'Internal copy. Includes pay, the recommendation, and consultant notes.' }));
       if (p.pay != null) internal.appendChild(blockText('Pay', money(p.pay) + ' a year', ''));
@@ -3239,7 +3241,7 @@
       ),
       h('div', { class: 'btn-row' },
         h('button', { type: 'button', class: 'btn-secondary', onclick: function () { document.getElementById('perfFile').click(); } }, 'Open a performance review'),
-        h('a', { href: 'https://tools.ceomode.biz/performance-evaluation-app.html', target: '_blank', rel: 'noopener', class: 'linkish', text: 'Open the performance tool' })
+        h('a', { href: PERFORMANCE_URL, target: '_blank', rel: 'noopener', class: 'linkish', text: 'Open the performance tool' })
       ),
       h('p', { class: 'msg', id: 'perfMsg' }),
       h('input', { class: 'file-input', type: 'file', id: 'perfFile', accept: 'application/json,.json', onchange: onPerfFile })
@@ -4092,8 +4094,8 @@
       );
       if (!row.items.length) block.appendChild(h('p', { text: 'No activities on this seat yet.' }));
       row.items.forEach(function (item) { block.appendChild(h('p', { text: item.name + ' · ' + item.pct + '% of the week' })); });
-      block.appendChild(h('p', { class: 'hint', text: 'Role clarity: ' + ROLE_CLARITY_URL }));
-      block.appendChild(h('p', { class: 'hint', text: 'Hiring: ' + HIRING_URL }));
+      block.appendChild(h('p', { class: 'hint' }, h('a', { href: ROLE_CLARITY_URL, text: 'Role clarity tool' })));
+      block.appendChild(h('p', { class: 'hint' }, h('a', { href: HIRING_URL, text: 'Hiring tool' })));
       paper.appendChild(block);
     });
     paper.appendChild(h('div', { class: 'paper-foot' }, h('span', { text: companyName(a) })));
@@ -4125,8 +4127,8 @@
       else if (help) block.appendChild(h('p', { text: help + ' of the week.' }));
       else block.appendChild(h('p', { class: 'hint', text: 'No activities assigned yet.' }));
       if (row.open) {
-        block.appendChild(h('p', { class: 'hint', text: 'Role clarity tool: ' + ROLE_CLARITY_URL }));
-        block.appendChild(h('p', { class: 'hint', text: 'Hiring tool: ' + HIRING_URL }));
+        block.appendChild(h('p', { class: 'hint' }, h('a', { href: ROLE_CLARITY_URL, text: 'Role clarity tool' })));
+        block.appendChild(h('p', { class: 'hint' }, h('a', { href: HIRING_URL, text: 'Hiring tool' })));
       }
       paper.appendChild(block);
     });

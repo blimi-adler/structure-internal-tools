@@ -220,8 +220,8 @@ The mini page is a single HTML file the consultant downloads per person (`<name>
 
 **Download open seats** writes this. It is the start of a job description: the seat title, and each activity with a percent of the week. Paste it into the role clarity tool or the hiring tool. This page only links to those tools. It does not send the file.
 
-- Role clarity: `https://tools.ceomode.biz/role-clarity-tool.html`
-- Hiring: `https://tools.ceomode.biz/hiring-tool.html`
+- Role clarity: `https://blimi-adler.github.io/pivotyestools/role-clarity-tool.html`
+- Hiring: `https://blimi-adler.github.io/pivotyestools/hiring-tool.html`
 
 ```json
 {
@@ -247,7 +247,7 @@ The page does not import this file back. Generate an assessment, not a role list
 
 ## Performance review import
 
-Optional. On **Assess**, open a file downloaded from the performance evaluation tool (`https://tools.ceomode.biz/performance-evaluation-app.html`). People match by name. Pay in that file is ignored.
+Optional. On **Assess**, open a file downloaded from the performance evaluation tool (`https://blimi-adler.github.io/pivotyestools/performance-evaluation-app.html`). People match by name. Pay in that file is ignored.
 
 ```json
 {

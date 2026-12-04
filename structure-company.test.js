@@ -46,7 +46,7 @@ var round = sc.parse(JSON.stringify(parsed.company));
 assert.strictEqual(round.company.map.items.filter(function (item) { return item.id === 'act_sched'; })[0].name, 'Weekly schedule');
 
 assert.strictEqual(typeof sc.download, 'function');
-assert.strictEqual(sc.LIB, '2026-12-04.1');
+assert.strictEqual(sc.LIB, '2026-12-04.2');
 assert.strictEqual(typeof sc.forgetCompany, 'function');
 assert.ok(/-company-\d{4}-\d{2}-\d{2}-\d{4}\.json$/.test(sc.companyFileName({ company: { name: 'Northwind Co' } })));
 assert.ok(/-team-assessment-\d{4}-\d{2}-\d{2}-\d{4}\.json$/.test(sc.datedFileName('Northwind Co', 'team-assessment')));
