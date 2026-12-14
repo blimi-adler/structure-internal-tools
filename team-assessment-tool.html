@@ -314,10 +314,10 @@
   </div>
 </div>
 <input class="file-input" type="file" id="openFile" accept="application/json,.json" onchange="onOpenFile(this)">
-<script src="structure-company.js?v=2026-12-14.9"></script>
+<script src="structure-company.js?v=2026-12-14.10"></script>
 <script>
 (function () {
-  var need = "2026-12-14.9";
+  var need = "2026-12-14.10";
   var lib = window.StructureCompany;
   function older(have, want) {
     var a = String(have || "").split(/[.-]/).map(function (n) { return parseInt(n, 10) || 0; });
@@ -3329,7 +3329,7 @@
       target: '_blank',
       rel: 'noopener',
       onclick: function () { publishCompanyFile(); }
-    }, label || 'Role clarity tool', h('span', { class: 'print-url', text: ' (' + href.replace(/^https?:\/\//, '') + ')' }));
+    }, label || 'Role clarity tool', h('span', { class: 'print-url', text: ' (' + href.replace(/^https?:\/\//, '').replace(/\?.*$/, '') + ')' }));
   }
   function toolLinks(seatId) {
     return h('div', { class: 'tool-links' },
@@ -4262,6 +4262,7 @@
       tool: 'assessment',
       title: 'Team Assessment',
       hideUse: true,
+      hideNew: true,
       choices: function () { return []; },
       onRawFile: function (text) { importAssessmentText(text); },
       onNew: function () {
