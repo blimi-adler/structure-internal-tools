@@ -316,10 +316,10 @@
   </div>
 </div>
 <input class="file-input" type="file" id="openFile" accept="application/json,.json" onchange="onOpenFile(this)">
-<script src="structure-company.js?v=2026-12-14.1"></script>
+<script src="structure-company.js?v=2026-12-14.2"></script>
 <script>
 (function () {
-  var need = "2026-12-14.1";
+  var need = "2026-12-14.2";
   var lib = window.StructureCompany;
   function older(have, want) {
     var a = String(have || "").split(/[.-]/).map(function (n) { return parseInt(n, 10) || 0; });
@@ -3579,7 +3579,7 @@
         } }, 'Remove seat')
       );
       if (!person) {
-        col.appendChild(h('p', { class: 'hint', text: 'Open seat. Copy the role list into the other tools. This page does not send it.' }));
+        col.appendChild(h('p', { class: 'hint', text: 'Open seat. The Role clarity link opens this seat there.' }));
         col.appendChild(toolLinks(seat.id));
       } else if (!a.activities.some(function (act) { return placedActs[act.id] === seat.id; })) {
         var help = helpsLine(helperLoad(a, person.id));
@@ -4259,7 +4259,9 @@
     StructureCompany.mount({
       tool: 'assessment',
       title: 'Team Assessment',
+      hideUse: true,
       choices: function () { return []; },
+      onRawFile: function (text) { importAssessmentText(text); },
       onNew: function () {
         DB.activeId = null;
         show('home');
