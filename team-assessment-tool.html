@@ -272,10 +272,8 @@
       <p class="lede">Use this when you are assessing a client’s people. Map who owns the work, compare it with what they say they do, and leave with a future org, an action plan, and a report for the owner.</p>
       <div class="btn-row">
         <button type="button" class="btn-primary" id="startBtn" onclick="startAssessment()">Start an assessment</button>
-        <button type="button" class="btn-secondary" id="freshBtn" onclick="startFresh()">Start a new assessment</button>
         <button type="button" class="btn-secondary" id="loadSampleBtn" onclick="loadSample()">Load a sample client</button>
         <button type="button" class="btn-secondary" onclick="document.getElementById('openFile').click()">Open a saved file</button>
-        <button type="button" class="btn-secondary" id="newCompanyBtn" onclick="newCompanyFile()">New company</button>
       </div>
       <p class="msg" id="homeMsg"></p>
       <div class="card" id="nextStep">
@@ -316,10 +314,10 @@
   </div>
 </div>
 <input class="file-input" type="file" id="openFile" accept="application/json,.json" onchange="onOpenFile(this)">
-<script src="structure-company.js?v=2026-12-14.7"></script>
+<script src="structure-company.js?v=2026-12-14.8"></script>
 <script>
 (function () {
-  var need = "2026-12-14.7";
+  var need = "2026-12-14.8";
   var lib = window.StructureCompany;
   function older(have, want) {
     var a = String(have || "").split(/[.-]/).map(function (n) { return parseInt(n, 10) || 0; });
@@ -1223,7 +1221,7 @@
     root.appendChild(h('div', { class: 'card' },
       h('h3', { text: 'Add one person' }),
       h('div', { class: 'btn-row' },
-        textInput('', 'Full name', function (e) { e.target.dataset.name = e.target.value; }),
+        textInput('', 'Person to add', function (e) { e.target.dataset.name = e.target.value; }),
         h('button', { type: 'button', class: 'btn-primary', id: 'addPersonBtn', onclick: function (e) {
           var input = e.target.parentNode.querySelector('input');
           addPerson(input.value);
