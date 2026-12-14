@@ -314,10 +314,10 @@
   </div>
 </div>
 <input class="file-input" type="file" id="openFile" accept="application/json,.json" onchange="onOpenFile(this)">
-<script src="structure-company.js?v=2026-12-14.8"></script>
+<script src="structure-company.js?v=2026-12-14.9"></script>
 <script>
 (function () {
-  var need = "2026-12-14.8";
+  var need = "2026-12-14.9";
   var lib = window.StructureCompany;
   function older(have, want) {
     var a = String(have || "").split(/[.-]/).map(function (n) { return parseInt(n, 10) || 0; });
@@ -800,7 +800,11 @@
     if (!a || !window.StructureCompany || !StructureCompany.rememberCompany || !StructureCompany.recallCompany) return;
     if (!String(a.companyName || '').trim() && !(a.people || []).length && !(a.activities || []).length) return;
     var current = StructureCompany.recallCompany();
-    var same = current && current.company && String(current.company.name || '').toLowerCase() === String(a.companyName || '').toLowerCase();
+    var currentName = current && current.company ? String(current.company.name || '').trim() : '';
+    var nextName = String(a.companyName || '').trim();
+    if (currentName && nextName && currentName.toLowerCase() !== nextName.toLowerCase()) return;
+    if (a.sampleKey && currentName && currentName.toLowerCase() !== nextName.toLowerCase()) return;
+    var same = current && current.company && currentName.toLowerCase() === nextName.toLowerCase();
     var company = same ? current : StructureCompany.blank();
     company.company.name = a.companyName || '';
     var oldById = {};
