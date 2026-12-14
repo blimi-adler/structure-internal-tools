@@ -151,10 +151,10 @@
     <div class="btn-row" id="confirmButtons"></div>
   </div>
 </div>
-<script src="structure-company.js?v=2026-12-14.8"></script>
+<script src="structure-company.js?v=2026-12-14.9"></script>
 <script>
 (function () {
-  var need = "2026-12-14.8";
+  var need = "2026-12-14.9";
   var lib = window.StructureCompany;
   function older(have, want) {
     var a = String(have || "").split(/[.-]/).map(function (n) { return parseInt(n, 10) || 0; });
@@ -534,10 +534,16 @@
     if (message) setMsg(message);
     render();
   }
-  function persist() {
+  function persist(touchShared) {
     try {
       localStorage.setItem(KEY, JSON.stringify(company));
-      if (StructureCompany.rememberCompany) StructureCompany.rememberCompany(company);
+      if (touchShared === false || !StructureCompany.rememberCompany) return;
+      var current = StructureCompany.recallCompany && StructureCompany.recallCompany();
+      var currentName = current && current.company ? String(current.company.name || '').trim() : '';
+      var nextName = company.company ? String(company.company.name || '').trim() : '';
+      if (currentName && nextName && currentName.toLowerCase() !== nextName.toLowerCase()) return;
+      if (currentName && !nextName) return;
+      StructureCompany.rememberCompany(company);
     } catch (e) { setMsg('Could not save in this browser.'); }
   }
   function setMsg(text) {
